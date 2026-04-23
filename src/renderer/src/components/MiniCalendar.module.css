@@ -1,0 +1,133 @@
+.wrap {
+  width: 100%;
+  user-select: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.navGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.navBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.navBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 2px;
+}
+
+.weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-auto-rows: 28px;
+  row-gap: 2px;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--text-primary);
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.dayNumber {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.otherMonth {
+  color: var(--text-tertiary);
+}
+
+.cell:hover .dayNumber {
+  background: var(--bg-hover);
+}
+
+/* Selected-week banding: each cell in the selected week gets a background stripe */
+.inSelectedWeek {
+  background: var(--accent-muted);
+  border-radius: 0;
+}
+.inSelectedWeek.weekStart {
+  border-top-left-radius: var(--radius-pill);
+  border-bottom-left-radius: var(--radius-pill);
+}
+.inSelectedWeek.weekEnd {
+  border-top-right-radius: var(--radius-pill);
+  border-bottom-right-radius: var(--radius-pill);
+}
+
+/* Today: filled accent circle with white numeral. Takes priority over selected-week band. */
+.today .dayNumber {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.today:hover .dayNumber {
+  background: var(--accent-hover);
+}
+
+/* Selected day (not today): ring / slightly stronger emphasis on top of banding */
+.selected:not(.today) .dayNumber {
+  color: var(--text-primary);
+  font-weight: 600;
+}

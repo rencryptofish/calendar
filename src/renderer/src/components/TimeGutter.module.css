@@ -1,0 +1,29 @@
+.gutter {
+  position: relative;
+  width: var(--time-gutter-width);
+  flex: 0 0 var(--time-gutter-width);
+  user-select: none;
+}
+
+.slot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 8px;
+  pointer-events: none;
+}
+
+/* Label is vertically centered on the hour line via translateY(-50%). */
+.label {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transform: translateY(-50%);
+  background: var(--bg-primary);
+  padding: 0 0 0 4px;
+}

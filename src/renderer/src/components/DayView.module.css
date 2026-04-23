@@ -1,0 +1,163 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* ---- Header ---- */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: stretch;
+  height: 80px;
+  flex: 0 0 80px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.headerSpacer {
+  width: var(--time-gutter-width);
+  flex: 0 0 var(--time-gutter-width);
+}
+
+.headerPanel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 20px;
+  min-width: 0;
+}
+
+.weekdayLabel {
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  line-height: 1;
+}
+
+.dateRow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dateNumeral {
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dateNumeralToday {
+  color: var(--accent);
+}
+
+.dateAbsolute {
+  font-size: var(--font-size-base);
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ---- All-day row ---- */
+.allDay {
+  position: sticky;
+  top: 80px;
+  z-index: 4;
+  display: flex;
+  align-items: stretch;
+  min-height: var(--all-day-row-min-height);
+  flex: 0 0 auto;
+  background: rgba(0, 0, 0, 0.15);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.allDaySpacer {
+  width: var(--time-gutter-width);
+  flex: 0 0 var(--time-gutter-width);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.allDayCol {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  min-width: 0;
+}
+
+.allDayChip {
+  display: flex;
+  align-items: center;
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--evt-border);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  min-height: 22px;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+  min-width: 0;
+  transition: filter var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.allDayChip:hover {
+  filter: brightness(1.1);
+  box-shadow: var(--shadow-event-hover);
+}
+
+.allDayChip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.allDayChipText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* ---- Time grid ---- */
+.grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--bg-primary);
+}
+
+.gridInner {
+  display: flex;
+  align-items: stretch;
+  min-height: 100%;
+}
+
+.dayCol {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-left: 1px solid var(--border-subtle);
+  background-repeat: repeat;
+}

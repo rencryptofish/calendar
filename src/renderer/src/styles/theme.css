@@ -1,0 +1,95 @@
+:root {
+  /* Typography */
+  --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --time-gutter-width: 56px;
+  --hour-row-height: 48px;
+  --toolbar-height: 52px;
+  --weekday-header-height: 56px;
+  --all-day-row-min-height: 32px;
+  --titlebar-drag-height: 28px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --transition-fast: 120ms cubic-bezier(0.2, 0, 0.13, 1.5);
+  --transition-base: 200ms cubic-bezier(0.2, 0, 0.13, 1.5);
+
+  /* ---- Dark theme (default) ---- */
+  --bg-primary: #2F3438;
+  --bg-sidebar: #373C3F;
+  --bg-hover: #3F4448;
+  --bg-active: #464B4F;
+  --bg-elevated: #4A5054;
+  --bg-setup-card: #373C3F;
+
+  --text-primary: rgba(255, 255, 255, 0.92);
+  --text-secondary: rgba(255, 255, 255, 0.64);
+  --text-tertiary: rgba(255, 255, 255, 0.42);
+  --text-inverse: #1A1D1F;
+
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-color: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.32);
+  --shadow-event-hover: 0 1px 4px rgba(0, 0, 0, 0.30);
+
+  /* Accent: Notion blue */
+  --accent: #2383E2;
+  --accent-hover: #3A93EB;
+  --accent-muted: rgba(35, 131, 226, 0.20);
+
+  /* Now indicator */
+  --now-line: #E5484D;
+  --now-dot: #E5484D;
+
+  /* Event palette — soft background + colored left border + readable text */
+  --event-default-bg: rgba(227, 226, 224, 0.14);
+  --event-default-border: #A8A29E;
+  --event-default-text: rgba(255, 255, 255, 0.92);
+
+  --event-blue-bg: rgba(35, 131, 226, 0.22);
+  --event-blue-border: #2383E2;
+  --event-blue-text: #BFD7F6;
+
+  --event-green-bg: rgba(15, 123, 108, 0.26);
+  --event-green-border: #0F7B6C;
+  --event-green-text: #9BD4CA;
+
+  --event-yellow-bg: rgba(203, 145, 47, 0.26);
+  --event-yellow-border: #CB912F;
+  --event-yellow-text: #EBCE95;
+
+  --event-red-bg: rgba(212, 76, 71, 0.24);
+  --event-red-border: #D44C47;
+  --event-red-text: #F0B4B1;
+
+  --event-purple-bg: rgba(144, 101, 176, 0.26);
+  --event-purple-border: #9065B0;
+  --event-purple-text: #D4BFE4;
+
+  --event-pink-bg: rgba(193, 76, 138, 0.26);
+  --event-pink-border: #C14C8A;
+  --event-pink-text: #E9B7CE;
+
+  --event-orange-bg: rgba(217, 115, 13, 0.26);
+  --event-orange-border: #D9730D;
+  --event-orange-text: #EFC089;
+}

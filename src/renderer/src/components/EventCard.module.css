@@ -1,0 +1,85 @@
+.card {
+  position: absolute;
+  box-sizing: border-box;
+  /* Opaque base (app bg) with the event-color tint layered on top so overlay
+     cards cleanly hide the portion of any event stacked below them — their
+     titles don't bleed through anymore. */
+  background-color: var(--bg-primary);
+  background-image: linear-gradient(var(--evt-bg), var(--evt-bg));
+  color: var(--evt-text);
+  border: none;
+  border-left: 3px solid var(--evt-border);
+  border-right: 1px solid rgba(0, 0, 0, 0.25);
+  border-top: 1px solid rgba(0, 0, 0, 0.18);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.28);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow var(--transition-fast), background var(--transition-fast);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 18px;
+  z-index: 1;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-event-hover);
+  z-index: 2;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.title {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time {
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.compactTime {
+  font-weight: 500;
+  flex: 0 0 auto;
+}
+
+.compactSep {
+  color: var(--text-secondary);
+  flex: 0 0 auto;
+}
+
+.compactTitle {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}

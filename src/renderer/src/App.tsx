@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import { DateTime } from 'luxon'
+import type { CalendarConfig, CalendarEvent, View } from '../../shared/types'
+import { Sidebar } from './components/Sidebar'
+import { Toolbar } from './components/Toolbar'
+import { WeekView } from './components/WeekView'
+import { DayView } from './components/DayView'
+import { MonthView } from './components/MonthView'
+import { Setup } from './components/Setup'
+import { EventDetails } from './components/EventDetails'
+import { formatTitle, navigate, rangeForView } from './utils/dates'
+import styles from './App.module.css'
+
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000
+
+type ConfigState = 'loading' | 'missing' | CalendarConfig
+
+function isConfig(s: ConfigState): s is CalendarConfig {
+  return typeof s === 'object' && s !== null
+}
+
+export function App(): JSX.Element {
+  const [configState, setConfigState] = useState<ConfigState>('loading')
+  const [anchor, setAnchor] = useState<DateTime>(() => DateTime.local())
+  const [view, setView] = useState<View>('week')
+  const [daysInWeek, setDaysInWeek] = useState<number>(7)
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [refreshing, setRefreshing] = useState(false)
+  const [lastSyncAt, setLastSyncAt] = useState<Date | undefined>()
+  const [calendarVisible, setCalendarVisible] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [editingConfig, setEditingConfig] = useState(false)
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+
+  const closeDetails = useCallback(() => setSelectedEvent(null), [])
+
+  useEffect(() => {
+    window.calendar.getConfig().then(cfg => {
+      setConfigState(cfg ?? 'missing')
+    })
+  }, [])
+
+  const fetchEvents = useCallback(
+    async (opts: { forceRefresh?: boolean } = {}) => {
+      if (!isConfig(configState)) return
+      if (opts.forceRefresh) setRefreshing(true)
+      setError(null)
+
+      const { start, end } = rangeForView(anchor, view, daysInWeek)
+      const paddedStart = start.minus({ weeks: 2 }).startOf('day')
+      const paddedEnd = end.plus({ weeks: 2 }).endOf('day')
+
+      try {
+        if (opts.forceRefresh) await window.calendar.refresh()
+        const evts = await window.calendar.getEvents({
+          rangeStart: paddedStart.toUTC().toISO() ?? paddedStart.toISO()!,
+          rangeEnd: paddedEnd.toUTC().toISO() ?? paddedEnd.toISO()!
+        })
+        setEvents(evts)
+        setLastSyncAt(new Date())
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      } finally {
+        setRefreshing(false)
+      }
+    },
+    [configState, anchor, view, daysInWeek]
+  )
+
+  useEffect(() => {
+    fetchEvents()
+  }, [fetchEvents])
+
+  useEffect(() => {
+    if (!isConfig(configState)) return
+    const id = setInterval(() => fetchEvents(), REFRESH_INTERVAL_MS)
+    return () => clearInterval(id)
+  }, [configState, fetchEvents])
+
+  useEffect(() => {
+    const onFocus = (): void => {
+      if (isConfig(configState)) fetchEvents()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [configState, fetchEvents])
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent): void => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+
+      const k = e.key
+      if (k === 't' || k === 'T') {
+        setAnchor(DateTime.local())
+        e.preventDefault()
+      } else if (k === 'd' || k === 'D') {
+        setView('day')
+        e.preventDefault()
+      } else if (k === 'w' || k === 'W') {
+        setView('week')
+        e.preventDefault()
+      } else if (k === 'm' || k === 'M') {
+        setView('month')
+        e.preventDefault()
+      } else if (k === 'j' || k === 'J' || k === 'ArrowRight') {
+        setAnchor(a => navigate(a, view, 1, daysInWeek))
+        e.preventDefault()
+      } else if (k === 'k' || k === 'K' || k === 'ArrowLeft') {
+        setAnchor(a => navigate(a, view, -1, daysInWeek))
+        e.preventDefault()
+      } else if (/^[1-9]$/.test(k)) {
+        setView('week')
+        setDaysInWeek(Number(k))
+        e.preventDefault()
+      } else if (k === 'Escape') {
+        if (selectedEvent) {
+          closeDetails()
+          e.preventDefault()
+        } else if (editingConfig) {
+          setEditingConfig(false)
+          e.preventDefault()
+        }
+      } else if (k === 'r' || k === 'R') {
+        void fetchEvents({ forceRefresh: true })
+        e.preventDefault()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [view, daysInWeek, editingConfig, fetchEvents, selectedEvent, closeDetails])
+
+  const title = useMemo(() => formatTitle(anchor, view), [anchor, view])
+
+  const handleSetupSubmit = useCallback(async (cfg: CalendarConfig) => {
+    await window.calendar.setConfig(cfg)
+    await window.calendar.refresh()
+    setConfigState(cfg)
+    setEditingConfig(false)
+  }, [])
+
+  if (configState === 'loading') {
+    return (
+      <div className={styles.loading}>
+        <div className="drag" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 28 }} />
+        Loading…
+      </div>
+    )
+  }
+
+  const showSetup = configState === 'missing' || editingConfig
+  if (showSetup) {
+    return (
+      <div className={styles.setupRoot}>
+        <div className={`drag ${styles.setupDragStrip}`} />
+        <Setup
+          initialConfig={isConfig(configState) ? configState : undefined}
+          onSubmit={handleSetupSubmit}
+          onCancel={isConfig(configState) ? () => setEditingConfig(false) : undefined}
+        />
+      </div>
+    )
+  }
+
+  const cfg: CalendarConfig = configState
+  const visibleEvents = calendarVisible ? events : []
+
+  return (
+    <div className={styles.app}>
+      <Sidebar
+        selectedDate={anchor}
+        onSelectDate={setAnchor}
+        calendarName={cfg.calendarName ?? 'My calendar'}
+        calendarColor={cfg.color ?? 'blue'}
+        calendarVisible={calendarVisible}
+        onToggleVisibility={() => setCalendarVisible(v => !v)}
+        onRefresh={() => void fetchEvents({ forceRefresh: true })}
+        refreshing={refreshing}
+        lastSyncAt={lastSyncAt}
+        onOpenSettings={() => setEditingConfig(true)}
+      />
+      <div className={styles.main}>
+        <Toolbar
+          title={title}
+          onToday={() => setAnchor(DateTime.local())}
+          onPrev={() => setAnchor(a => navigate(a, view, -1, daysInWeek))}
+          onNext={() => setAnchor(a => navigate(a, view, 1, daysInWeek))}
+          view={view}
+          onViewChange={setView}
+        />
+        {error && (
+          <div className={styles.errorBanner}>
+            <span>Couldn't load events: {error}</span>
+            <button className="no-drag" onClick={() => void fetchEvents({ forceRefresh: true })}>
+              Retry
+            </button>
+          </div>
+        )}
+        <div className={styles.viewport} onClick={closeDetails}>
+          {view === 'week' && (
+            <WeekView
+              anchor={anchor}
+              events={visibleEvents}
+              daysInWeek={daysInWeek}
+              onEventClick={setSelectedEvent}
+            />
+          )}
+          {view === 'day' && (
+            <DayView
+              anchor={anchor}
+              events={visibleEvents}
+              onEventClick={setSelectedEvent}
+            />
+          )}
+          {view === 'month' && (
+            <MonthView
+              anchor={anchor}
+              events={visibleEvents}
+              onSelectDate={d => {
+                setAnchor(d)
+                setView('day')
+              }}
+              onEventClick={setSelectedEvent}
+            />
+          )}
+        </div>
+      </div>
+      <EventDetails
+        event={selectedEvent}
+        onClose={closeDetails}
+        onSelectEvent={setSelectedEvent}
+        events={visibleEvents}
+        anchor={anchor}
+        calendarName={cfg.calendarName}
+      />
+    </div>
+  )
+}
