@@ -61,3 +61,20 @@ export interface FetchRange {
   /** ISO 8601. Exclusive. */
   rangeEnd: string
 }
+
+/**
+ * Payload delivered from main → notification window. Only emitted for events
+ * with a URL that strictly validates as Google Meet or Zoom (see
+ * `meeting-links.ts`).
+ */
+export interface MeetingNotification {
+  /** Stable key combining uid + occurrence start. */
+  key: string
+  summary: string
+  /** ISO 8601 UTC instant. */
+  start: string
+  /** ISO 8601 UTC instant. */
+  end: string
+  provider: 'meet' | 'zoom'
+  joinUrl: string
+}

@@ -1,8 +1,9 @@
-import type { CalendarApi } from './index'
+import type { CalendarApi, NotificationsApi } from './index'
 
 declare global {
   interface Window {
     calendar: CalendarApi
+    notifications: NotificationsApi
   }
 }
 

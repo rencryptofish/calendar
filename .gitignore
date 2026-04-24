@@ -1,6 +1,7 @@
 node_modules
 out
 dist
+release
 .DS_Store
 *.log
 .vite
@@ -8,3 +9,4 @@ dist
 .env.local
 *.tsbuildinfo
 .playwright-mcp/
+/*.png

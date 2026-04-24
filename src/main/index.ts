@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
 import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
+import { startNotificationLoop, stopNotificationLoop } from './notification'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -42,9 +43,10 @@ app.whenReady().then(() => {
   registerIpcHandlers()
   createWindow()
   setupTray(() => mainWindow)
+  startNotificationLoop()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (!mainWindow || mainWindow.isDestroyed()) createWindow()
   })
 })
 
@@ -55,5 +57,6 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   destroyTray()
+  stopNotificationLoop()
   closeDatabase()
 })
