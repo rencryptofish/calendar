@@ -16,7 +16,13 @@ const api = {
   clearConfig: (): Promise<void> =>
     ipcRenderer.invoke('calendar:clearConfig'),
   refresh: (): Promise<void> =>
-    ipcRenderer.invoke('calendar:refresh')
+    ipcRenderer.invoke('calendar:refresh'),
+  /** Subscribe to "a fetch just committed data to the DB". */
+  onUpdate: (cb: () => void): (() => void) => {
+    const listener = (): void => cb()
+    ipcRenderer.on('calendar:updated', listener)
+    return () => ipcRenderer.removeListener('calendar:updated', listener)
+  }
 }
 
 const notifications = {

@@ -64,6 +64,34 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null
 let inFlightFetch: Promise<void> | null = null
 
 // ---------------------------------------------------------------------------
+// Update broadcast — anyone (index.ts, notification scheduler) can subscribe
+// to "a fetch just committed new data to the DB". Emitted after both 304s
+// and actual changes; not emitted when the fetch throws. This lets the
+// renderer treat `calendar:refresh` as fire-and-forget: it awaits this
+// signal rather than the IPC call itself.
+// ---------------------------------------------------------------------------
+
+type UpdateListener = () => void
+const updateListeners = new Set<UpdateListener>()
+
+export function onCalendarUpdated(cb: UpdateListener): () => void {
+  updateListeners.add(cb)
+  return () => {
+    updateListeners.delete(cb)
+  }
+}
+
+function emitUpdated(): void {
+  for (const cb of updateListeners) {
+    try {
+      cb()
+    } catch {
+      /* never let a misbehaving listener kill the loop */
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
@@ -102,7 +130,11 @@ export async function forceRefresh(): Promise<void> {
 
 function fetchAndStore(url: string, calendarId: string, color: EventColor | undefined): Promise<void> {
   if (inFlightFetch) return inFlightFetch
-  inFlightFetch = doFetchAndStore(url, calendarId, color).finally(() => {
+  const task = doFetchAndStore(url, calendarId, color)
+  // Broadcast only on success — callers of the returned promise still
+  // receive any rejection through the normal channel.
+  task.then(emitUpdated, () => {})
+  inFlightFetch = task.finally(() => {
     inFlightFetch = null
   })
   return inFlightFetch

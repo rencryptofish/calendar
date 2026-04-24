@@ -4,6 +4,7 @@ import { registerIpcHandlers } from './ipc'
 import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
 import { startNotificationLoop, stopNotificationLoop } from './notification'
+import { onCalendarUpdated } from './ics'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -44,6 +45,15 @@ app.whenReady().then(() => {
   createWindow()
   setupTray(() => mainWindow)
   startNotificationLoop()
+
+  // Push a "data changed" signal to the renderer whenever ics.ts finishes a
+  // fetch. Lets the renderer treat refresh as fire-and-forget and re-query
+  // the DB when results actually land (including 30-min background refresh).
+  onCalendarUpdated(() => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('calendar:updated')
+    }
+  })
 
   app.on('activate', () => {
     if (!mainWindow || mainWindow.isDestroyed()) createWindow()

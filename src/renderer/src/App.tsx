@@ -40,32 +40,41 @@ export function App(): JSX.Element {
     })
   }, [])
 
-  const fetchEvents = useCallback(
-    async (opts: { forceRefresh?: boolean } = {}) => {
-      if (!isConfig(configState)) return
-      if (opts.forceRefresh) setRefreshing(true)
-      setError(null)
+  /** DB-only read for the current view — cheap, non-blocking from the user's POV. */
+  const fetchEvents = useCallback(async () => {
+    if (!isConfig(configState)) return
+    setError(null)
 
-      const { start, end } = rangeForView(anchor, view, daysInWeek)
-      const paddedStart = start.minus({ weeks: 2 }).startOf('day')
-      const paddedEnd = end.plus({ weeks: 2 }).endOf('day')
+    const { start, end } = rangeForView(anchor, view, daysInWeek)
+    const paddedStart = start.minus({ weeks: 2 }).startOf('day')
+    const paddedEnd = end.plus({ weeks: 2 }).endOf('day')
 
-      try {
-        if (opts.forceRefresh) await window.calendar.refresh()
-        const evts = await window.calendar.getEvents({
-          rangeStart: paddedStart.toUTC().toISO() ?? paddedStart.toISO()!,
-          rangeEnd: paddedEnd.toUTC().toISO() ?? paddedEnd.toISO()!
-        })
-        setEvents(evts)
-        setLastSyncAt(new Date())
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e))
-      } finally {
-        setRefreshing(false)
-      }
-    },
-    [configState, anchor, view, daysInWeek]
-  )
+    try {
+      const evts = await window.calendar.getEvents({
+        rangeStart: paddedStart.toUTC().toISO() ?? paddedStart.toISO()!,
+        rangeEnd: paddedEnd.toUTC().toISO() ?? paddedEnd.toISO()!
+      })
+      setEvents(evts)
+      setLastSyncAt(new Date())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }, [configState, anchor, view, daysInWeek])
+
+  /**
+   * Kicks off a network refresh without awaiting it. The `calendar:updated`
+   * subscription below re-queries the DB and clears the refreshing flag once
+   * main actually finishes the fetch — the keystroke never blocks on HTTP.
+   */
+  const triggerRefresh = useCallback(() => {
+    if (!isConfig(configState)) return
+    setRefreshing(true)
+    setError(null)
+    void window.calendar.refresh().catch(e => {
+      setError(e instanceof Error ? e.message : String(e))
+      setRefreshing(false)
+    })
+  }, [configState])
 
   useEffect(() => {
     fetchEvents()
@@ -84,6 +93,15 @@ export function App(): JSX.Element {
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
   }, [configState, fetchEvents])
+
+  // Re-query the DB whenever main finishes a fetch (background 30-min,
+  // force-refresh, or first-run). Also clears the spinner the keystroke set.
+  useEffect(() => {
+    return window.calendar.onUpdate(() => {
+      void fetchEvents()
+      setRefreshing(false)
+    })
+  }, [fetchEvents])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
@@ -125,13 +143,13 @@ export function App(): JSX.Element {
           e.preventDefault()
         }
       } else if (k === 'r' || k === 'R') {
-        void fetchEvents({ forceRefresh: true })
+        triggerRefresh()
         e.preventDefault()
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [view, daysInWeek, editingConfig, fetchEvents, selectedEvent, closeDetails])
+  }, [view, daysInWeek, editingConfig, triggerRefresh, selectedEvent, closeDetails])
 
   const title = useMemo(() => formatTitle(anchor, view), [anchor, view])
 
@@ -177,7 +195,7 @@ export function App(): JSX.Element {
         calendarColor={cfg.color ?? 'blue'}
         calendarVisible={calendarVisible}
         onToggleVisibility={() => setCalendarVisible(v => !v)}
-        onRefresh={() => void fetchEvents({ forceRefresh: true })}
+        onRefresh={triggerRefresh}
         refreshing={refreshing}
         lastSyncAt={lastSyncAt}
         onOpenSettings={() => setEditingConfig(true)}
@@ -194,7 +212,7 @@ export function App(): JSX.Element {
         {error && (
           <div className={styles.errorBanner}>
             <span>Couldn't load events: {error}</span>
-            <button className="no-drag" onClick={() => void fetchEvents({ forceRefresh: true })}>
+            <button className="no-drag" onClick={triggerRefresh}>
               Retry
             </button>
           </div>
