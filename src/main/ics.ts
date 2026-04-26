@@ -1,5 +1,6 @@
 import ICAL from 'ical.js'
 import { DateTime } from 'luxon'
+import { validateMeetingUrl } from './meeting-links'
 import { loadConfig } from './storage'
 import {
   calendarIdForUrl,
@@ -456,8 +457,11 @@ function materialize(
   const url = readStringProp(ev.component, 'url')
   if (url) base.url = url
 
-  const confUrl = findConferenceUrl(ev.description, ev.location, url)
-  if (confUrl) base.conferenceUrl = confUrl
+  // Only trust Google's dedicated X-GOOGLE-CONFERENCE property — never scrape
+  // description/location, since those are attacker-controllable free text.
+  const xGoogle = readStringProp(ev.component, 'x-google-conference')
+  const direct = xGoogle ? validateMeetingUrl(xGoogle.trim()) : null
+  if (direct?.provider === 'meet') base.conferenceUrl = direct.url
 
   return base
 }
@@ -526,35 +530,6 @@ function readStringProp(comp: IcalComponent, name: string): string | undefined {
   } catch {
     return undefined
   }
-}
-
-// ---------------------------------------------------------------------------
-// Video-call URL detection
-// ---------------------------------------------------------------------------
-
-const CONFERENCE_HOST = /(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com|webex\.com|meet\.jit\.si|whereby\.com|around\.co|chime\.aws)/i
-const URL_RE = /https?:\/\/[^\s<>"')]+/g
-
-function findConferenceUrl(
-  description: string | undefined,
-  location: string | undefined,
-  url: string | undefined
-): string | undefined {
-  if (url && CONFERENCE_HOST.test(url)) return stripTrailing(url)
-  if (location && CONFERENCE_HOST.test(location)) {
-    const m = location.match(URL_RE)
-    if (m) for (const u of m) if (CONFERENCE_HOST.test(u)) return stripTrailing(u)
-  }
-  if (description) {
-    const m = description.match(URL_RE)
-    if (m) for (const u of m) if (CONFERENCE_HOST.test(u)) return stripTrailing(u)
-  }
-  return undefined
-}
-
-function stripTrailing(url: string): string {
-  // ICS description URLs sometimes get punctuation appended; strip common trailing chars.
-  return url.replace(/[.,;:!?)\]}>]+$/, '')
 }
 
 function formatStart(t: IcalTimeLike, allDay: boolean): string {
