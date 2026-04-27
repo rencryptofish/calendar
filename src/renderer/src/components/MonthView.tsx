@@ -6,9 +6,12 @@ import {
   eventStart,
   eventEnd,
   isSameDay,
+  formatTimeOfDay,
   WEEKDAY_SHORT_SUN
 } from '../utils/dates'
 import { dotColor } from '../utils/colors'
+import { userRsvpStatus, rsvpVisual, type RsvpVisual } from '../utils/rsvp'
+import { getPrefsSnapshot } from '../utils/prefsSnapshot'
 import styles from './MonthView.module.css'
 
 export interface MonthViewProps {
@@ -20,11 +23,6 @@ export interface MonthViewProps {
 }
 
 const MAX_EVENTS_PER_CELL = 3
-
-/** "2:30 PM" / "2 PM" (drops minutes when on the hour). */
-function formatEventTime(dt: DateTime): string {
-  return dt.minute === 0 ? dt.toFormat('h a') : dt.toFormat('h:mm a')
-}
 
 /** Weekday labels starting on the chosen weekday (0 = Sun, 1 = Mon). */
 function weekdayShortLabels(weekStartsOn: 0 | 1): string[] {
@@ -140,28 +138,56 @@ export function MonthView(props: MonthViewProps): JSX.Element {
               </div>
 
               <div className={styles.eventList}>
-                {visible.map((evt) =>
-                  evt.allDay ? (
+                {visible.map((evt) => {
+                  const visual: RsvpVisual = rsvpVisual(
+                    userRsvpStatus(evt, getPrefsSnapshot().userEmail)
+                  )
+                  if (evt.allDay) {
+                    const rsvpCls =
+                      visual === 'declined'
+                        ? styles.allDayRsvpDeclined
+                        : visual === 'tentative'
+                          ? styles.allDayRsvpTentative
+                          : visual === 'pending'
+                            ? styles.allDayRsvpPending
+                            : ''
+                    const cls = rsvpCls
+                      ? `${styles.allDayChip} ${rsvpCls}`
+                      : styles.allDayChip
+                    return (
+                      <button
+                        type="button"
+                        key={`${evt.uid}-${day.toISODate()}`}
+                        className={cls}
+                        style={{
+                          backgroundColor: `var(--event-${evt.color ?? 'default'}-bg)`,
+                          color: `var(--event-${evt.color ?? 'default'}-text)`
+                        }}
+                        onClick={handleEventClick(evt)}
+                        title={evt.summary || '(No title)'}
+                      >
+                        <span className={styles.chipText}>
+                          {evt.summary || '(No title)'}
+                        </span>
+                      </button>
+                    )
+                  }
+                  const timedRsvpCls =
+                    visual === 'declined'
+                      ? styles.timedRsvpDeclined
+                      : visual === 'tentative'
+                        ? styles.timedRsvpTentative
+                        : visual === 'pending'
+                          ? styles.timedRsvpPending
+                          : ''
+                  const timedCls = timedRsvpCls
+                    ? `${styles.timedChip} ${timedRsvpCls}`
+                    : styles.timedChip
+                  return (
                     <button
                       type="button"
                       key={`${evt.uid}-${day.toISODate()}`}
-                      className={styles.allDayChip}
-                      style={{
-                        backgroundColor: `var(--event-${evt.color ?? 'default'}-bg)`,
-                        color: `var(--event-${evt.color ?? 'default'}-text)`
-                      }}
-                      onClick={handleEventClick(evt)}
-                      title={evt.summary || '(No title)'}
-                    >
-                      <span className={styles.chipText}>
-                        {evt.summary || '(No title)'}
-                      </span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      key={`${evt.uid}-${day.toISODate()}`}
-                      className={styles.timedChip}
+                      className={timedCls}
                       onClick={handleEventClick(evt)}
                       title={evt.summary || '(No title)'}
                     >
@@ -171,14 +197,14 @@ export function MonthView(props: MonthViewProps): JSX.Element {
                         aria-hidden="true"
                       />
                       <span className={styles.chipTime}>
-                        {formatEventTime(eventStart(evt))}
+                        {formatTimeOfDay(eventStart(evt))}
                       </span>
                       <span className={styles.chipTitle}>
                         {evt.summary || '(No title)'}
                       </span>
                     </button>
                   )
-                )}
+                })}
                 {overflow > 0 && (
                   <button
                     type="button"

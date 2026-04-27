@@ -147,6 +147,34 @@
   min-width: 0;
 }
 
+/* ---- RSVP visual treatments ---- */
+
+.rsvpDeclined {
+  opacity: 0.55;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 6px,
+    rgba(255, 255, 255, 0.18) 6px,
+    rgba(255, 255, 255, 0.18) 7px
+  );
+}
+
+.rsvpDeclined .allDayChipText {
+  text-decoration: line-through;
+}
+
+.rsvpTentative {
+  outline: 1px dashed rgba(255, 255, 255, 0.7);
+  outline-offset: -2px;
+}
+
+.rsvpPending {
+  opacity: 0.85;
+  outline: 1px dotted rgba(255, 255, 255, 0.7);
+  outline-offset: -2px;
+}
+
 /* ---- Time grid ---- */
 .grid {
   flex: 1 1 auto;

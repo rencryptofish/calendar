@@ -9,6 +9,8 @@ import {
   isSameDay
 } from '../utils/dates'
 import { eventStyleVars } from '../utils/colors'
+import { userRsvpStatus, rsvpVisual } from '../utils/rsvp'
+import { getPrefsSnapshot } from '../utils/prefsSnapshot'
 import { TimeGutter } from './TimeGutter'
 import { NowIndicator } from './NowIndicator'
 import { EventCard } from './EventCard'
@@ -304,27 +306,43 @@ export function WeekView(props: WeekViewProps): JSX.Element {
             <div className={styles.allDayEmpty} style={{ gridColumn: `1 / -1`, gridRow: 1 }} />
           ) : (
             allDayRows.map((row, rowIdx) =>
-              row.map((seg) => (
-                <button
-                  type="button"
-                  key={`${seg.event.uid}-${rowIdx}-${seg.startCol}`}
-                  className={styles.allDayChip}
-                  style={{
-                    ...eventStyleVars(seg.event.color),
-                    gridColumn: `${seg.startCol + 1} / span ${seg.span}`,
-                    gridRow: rowIdx + 1
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onEventClick?.(seg.event)
-                  }}
-                  title={seg.event.summary || '(No title)'}
-                >
-                  <span className={styles.allDayChipText}>
-                    {seg.event.summary || '(No title)'}
-                  </span>
-                </button>
-              ))
+              row.map((seg) => {
+                const visual = rsvpVisual(
+                  userRsvpStatus(seg.event, getPrefsSnapshot().userEmail)
+                )
+                const rsvpCls =
+                  visual === 'declined'
+                    ? styles.rsvpDeclined
+                    : visual === 'tentative'
+                      ? styles.rsvpTentative
+                      : visual === 'pending'
+                        ? styles.rsvpPending
+                        : ''
+                const cls = rsvpCls
+                  ? `${styles.allDayChip} ${rsvpCls}`
+                  : styles.allDayChip
+                return (
+                  <button
+                    type="button"
+                    key={`${seg.event.uid}-${rowIdx}-${seg.startCol}`}
+                    className={cls}
+                    style={{
+                      ...eventStyleVars(seg.event.color),
+                      gridColumn: `${seg.startCol + 1} / span ${seg.span}`,
+                      gridRow: rowIdx + 1
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onEventClick?.(seg.event)
+                    }}
+                    title={seg.event.summary || '(No title)'}
+                  >
+                    <span className={styles.allDayChipText}>
+                      {seg.event.summary || '(No title)'}
+                    </span>
+                  </button>
+                )
+              })
             )
           )}
         </div>

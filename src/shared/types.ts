@@ -78,3 +78,34 @@ export interface MeetingNotification {
   provider: 'meet' | 'zoom'
   joinUrl: string
 }
+
+// ---------------------------------------------------------------------------
+// User preferences
+// ---------------------------------------------------------------------------
+
+export type ThemeMode = 'light' | 'dark'
+export type TimeFormat = '12h' | '24h'
+export type WeekStartDay = 'sunday' | 'monday'
+
+export interface Preferences {
+  theme: ThemeMode
+  timeFormat: TimeFormat
+  weekStartDay: WeekStartDay
+  defaultView: View
+  /** Open the app on system login (macOS/Windows; no-op on Linux). */
+  autoLaunch: boolean
+  /**
+   * The user's email address (e.g. for matching the user's PARTSTAT in
+   * attendee lists so we can render their RSVP visually). Null means unset.
+   */
+  userEmail: string | null
+}
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: 'dark',
+  timeFormat: '12h',
+  weekStartDay: 'sunday',
+  defaultView: 'week',
+  autoLaunch: false,
+  userEmail: null
+}

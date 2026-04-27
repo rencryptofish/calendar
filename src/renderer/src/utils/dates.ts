@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import type { View } from '../../../shared/types'
+import { getPrefsSnapshot } from './prefsSnapshot'
 
 /** 0 = Sunday start, 1 = Monday start. Default Sunday; could be made configurable later. */
 export type WeekStart = 0 | 1
@@ -104,4 +105,17 @@ export const WEEKDAY_SHORT_SUN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat
 
 export function weekdayLetters(weekStartsOn: WeekStart = 0): string[] {
   return weekStartsOn === 0 ? WEEKDAY_LETTERS_SUN : WEEKDAY_LETTERS_MON
+}
+
+/**
+ * Format a time-of-day according to the user's `timeFormat` preference.
+ * 12h: "2 PM" / "2:30 PM" (drops minutes when on the hour).
+ * 24h: "14:00" / "14:30".
+ */
+export function formatTimeOfDay(dt: DateTime): string {
+  const fmt = getPrefsSnapshot().timeFormat
+  if (fmt === '24h') {
+    return dt.toFormat('HH:mm')
+  }
+  return dt.minute === 0 ? dt.toFormat('h a') : dt.toFormat('h:mm a')
 }

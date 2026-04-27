@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useMemo, useState, type JSX } from 'react'
 import { DateTime } from 'luxon'
 import type { AttendeeStatus, CalendarEvent, EventAttendee } from '../../../shared/types'
-import { eventStart, eventEnd, isSameDay } from '../utils/dates'
+import { eventStart, eventEnd, isSameDay, formatTimeOfDay } from '../utils/dates'
 import { dotColor } from '../utils/colors'
+import { userRsvpStatus, rsvpBadgeLabel } from '../utils/rsvp'
+import { getPrefsSnapshot } from '../utils/prefsSnapshot'
 import styles from './EventDetails.module.css'
 
 export interface EventDetailsProps {
@@ -42,6 +44,7 @@ function DetailsView({
   calendarName?: string
 }): JSX.Element {
   const accent = event.color ?? 'default'
+  const rsvp = userRsvpStatus(event, getPrefsSnapshot().userEmail)
   return (
     <>
       <div className={styles.accent} style={{ background: `var(--event-${accent}-border)` }} />
@@ -57,6 +60,7 @@ function DetailsView({
         </button>
       </div>
       <div className={styles.body}>
+        <YourRsvpBadge status={rsvp} />
         <h2 className={styles.title}>{event.summary || '(No title)'}</h2>
 
         <TimeBlock event={event} />
@@ -261,6 +265,29 @@ function statusTitle(s: AttendeeStatus): string {
 }
 
 // ---------------------------------------------------------------------------
+// "Your RSVP" badge — shown above the title in DetailsView.
+// ---------------------------------------------------------------------------
+
+function YourRsvpBadge({ status }: { status: AttendeeStatus | null }): JSX.Element | null {
+  const label = rsvpBadgeLabel(status)
+  if (!label || !status) return null
+  const cls =
+    status === 'accepted'
+      ? styles.yourRsvpAccepted
+      : status === 'declined'
+        ? styles.yourRsvpDeclined
+        : status === 'tentative'
+          ? styles.yourRsvpTentative
+          : styles.yourRsvpPending
+  return (
+    <div className={`${styles.yourRsvp} ${cls}`} aria-label={`Your RSVP: ${label}`}>
+      <span className={styles.yourRsvpDot} aria-hidden="true" />
+      <span className={styles.yourRsvpLabel}>{label}</span>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Default view (no event selected) — agenda for the anchor day
 // ---------------------------------------------------------------------------
 
@@ -305,29 +332,36 @@ function AgendaView({
           </div>
         ) : (
           <ul className={styles.agendaList}>
-            {dayEvents.map((evt, i) => (
-              <Fragment key={`${evt.uid}-${evt.start}`}>
-                {isToday && i === nowLineIdx && <NowMarker now={now} />}
-                <li>
-                  <button
-                    type="button"
-                    className={styles.agendaItem}
-                    onClick={() => onSelectEvent?.(evt)}
-                    title={evt.summary || '(No title)'}
-                  >
-                    <span
-                      className={styles.agendaDot}
-                      style={{ background: dotColor(evt.color) }}
-                      aria-hidden="true"
-                    />
-                    <span className={styles.agendaTime}>
-                      {evt.allDay ? 'All day' : formatTime(eventStart(evt))}
-                    </span>
-                    <span className={styles.agendaTitle}>{evt.summary || '(No title)'}</span>
-                  </button>
-                </li>
-              </Fragment>
-            ))}
+            {dayEvents.map((evt, i) => {
+              const declined =
+                userRsvpStatus(evt, getPrefsSnapshot().userEmail) === 'declined'
+              const itemCls = declined
+                ? `${styles.agendaItem} ${styles.agendaItemDeclined}`
+                : styles.agendaItem
+              return (
+                <Fragment key={`${evt.uid}-${evt.start}`}>
+                  {isToday && i === nowLineIdx && <NowMarker now={now} />}
+                  <li>
+                    <button
+                      type="button"
+                      className={itemCls}
+                      onClick={() => onSelectEvent?.(evt)}
+                      title={evt.summary || '(No title)'}
+                    >
+                      <span
+                        className={styles.agendaDot}
+                        style={{ background: dotColor(evt.color) }}
+                        aria-hidden="true"
+                      />
+                      <span className={styles.agendaTime}>
+                        {evt.allDay ? 'All day' : formatTimeOfDay(eventStart(evt))}
+                      </span>
+                      <span className={styles.agendaTitle}>{evt.summary || '(No title)'}</span>
+                    </button>
+                  </li>
+                </Fragment>
+              )
+            })}
             {isToday && nowLineIdx === dayEvents.length && <NowMarker now={now} />}
           </ul>
         )}
@@ -339,7 +373,7 @@ function AgendaView({
 function NowMarker({ now, standalone }: { now: DateTime; standalone?: boolean }): JSX.Element {
   const content = (
     <div className={styles.nowRow} aria-label="Current time">
-      <span className={styles.nowTime}>{formatTime(now)}</span>
+      <span className={styles.nowTime}>{formatTimeOfDay(now)}</span>
       <span className={styles.nowLine} aria-hidden="true" />
     </div>
   )
@@ -390,10 +424,10 @@ function TimeBlock({ event }: { event: CalendarEvent }): JSX.Element {
     }
   } else if (start.hasSame(end, 'day')) {
     lines.push(start.toFormat('cccc, LLLL d'))
-    lines.push(`${formatTime(start)}  –  ${formatTime(end)}`)
+    lines.push(`${formatTimeOfDay(start)}  –  ${formatTimeOfDay(end)}`)
   } else {
-    lines.push(`${start.toFormat('ccc LLL d, h:mm a')}  →`)
-    lines.push(end.toFormat('ccc LLL d, h:mm a'))
+    lines.push(`${start.toFormat('ccc LLL d')}, ${formatTimeOfDay(start)}  →`)
+    lines.push(`${end.toFormat('ccc LLL d')}, ${formatTimeOfDay(end)}`)
   }
 
   const durationText = event.allDay ? null : formatDuration(start, end)
@@ -408,10 +442,6 @@ function TimeBlock({ event }: { event: CalendarEvent }): JSX.Element {
       {showSourceTz && <div className={styles.timeZone}>Calendar TZ: {sourceTz}</div>}
     </div>
   )
-}
-
-function formatTime(dt: DateTime): string {
-  return dt.minute === 0 ? dt.toFormat('h a') : dt.toFormat('h:mm a')
 }
 
 function formatDuration(start: DateTime, end: DateTime): string {

@@ -92,4 +92,74 @@
   --event-orange-bg: rgba(217, 115, 13, 0.26);
   --event-orange-border: #D9730D;
   --event-orange-text: #EFC089;
+
+  /* Scrollbar (consumed by globals.css) */
+  --scrollbar-thumb: rgba(255, 255, 255, 0.10);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.18);
+}
+
+/* ---- Light theme (set via <html data-theme="light">) ---- */
+:root[data-theme='light'] {
+  --bg-primary: #FFFFFF;
+  --bg-sidebar: #F7F6F4;
+  --bg-hover: rgba(0, 0, 0, 0.04);
+  --bg-active: rgba(0, 0, 0, 0.07);
+  --bg-elevated: #FFFFFF;
+  --bg-setup-card: #FFFFFF;
+
+  --text-primary: rgba(0, 0, 0, 0.87);
+  --text-secondary: rgba(0, 0, 0, 0.60);
+  --text-tertiary: rgba(0, 0, 0, 0.42);
+  --text-inverse: #FFFFFF;
+
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-color: rgba(0, 0, 0, 0.10);
+  --border-strong: rgba(0, 0, 0, 0.18);
+
+  --shadow-popover: 0 4px 14px rgba(0, 0, 0, 0.10);
+  --shadow-event-hover: 0 1px 3px rgba(0, 0, 0, 0.10);
+
+  --accent: #2383E2;
+  --accent-hover: #1976D2;
+  --accent-muted: rgba(35, 131, 226, 0.14);
+
+  --now-line: #E5484D;
+  --now-dot: #E5484D;
+
+  /* Event palette tuned for legibility on a white background:
+     softer tinted bg, same colored border, darker text. */
+  --event-default-bg: rgba(0, 0, 0, 0.05);
+  --event-default-border: #8C8985;
+  --event-default-text: rgba(0, 0, 0, 0.78);
+
+  --event-blue-bg: rgba(35, 131, 226, 0.12);
+  --event-blue-border: #2383E2;
+  --event-blue-text: #1E5A9D;
+
+  --event-green-bg: rgba(15, 123, 108, 0.14);
+  --event-green-border: #0F7B6C;
+  --event-green-text: #0A5A50;
+
+  --event-yellow-bg: rgba(203, 145, 47, 0.16);
+  --event-yellow-border: #CB912F;
+  --event-yellow-text: #8C611D;
+
+  --event-red-bg: rgba(212, 76, 71, 0.14);
+  --event-red-border: #D44C47;
+  --event-red-text: #9E2E2A;
+
+  --event-purple-bg: rgba(144, 101, 176, 0.14);
+  --event-purple-border: #9065B0;
+  --event-purple-text: #6A4488;
+
+  --event-pink-bg: rgba(193, 76, 138, 0.14);
+  --event-pink-border: #C14C8A;
+  --event-pink-text: #8B2D60;
+
+  --event-orange-bg: rgba(217, 115, 13, 0.14);
+  --event-orange-border: #D9730D;
+  --event-orange-text: #9C5208;
+
+  --scrollbar-thumb: rgba(0, 0, 0, 0.18);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.30);
 }

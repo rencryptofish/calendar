@@ -5,6 +5,7 @@ import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
 import { startNotificationLoop, stopNotificationLoop } from './notification'
 import { onCalendarUpdated } from './ics'
+import { applyAutoLaunch, loadPreferences, onPreferencesChanged } from './preferences'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -40,11 +41,24 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   registerIpcHandlers()
   createWindow()
   setupTray(() => mainWindow)
   startNotificationLoop()
+
+  // Reflect the persisted auto-launch preference into the OS login-item
+  // registry on every boot, in case the user toggled it from outside the app.
+  const prefs = await loadPreferences()
+  applyAutoLaunch(prefs.autoLaunch)
+
+  // Broadcast preference changes to the renderer so the UI reacts live
+  // (theme switch, time-format toggle, etc.).
+  onPreferencesChanged((updated) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('preferences:updated', updated)
+    }
+  })
 
   // Push a "data changed" signal to the renderer whenever ics.ts finishes a
   // fetch. Lets the renderer treat refresh as fire-and-forget and re-query

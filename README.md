@@ -83,12 +83,30 @@ The IPC surface is defined once in `src/main/ipc.ts` and mirrored in `src/preloa
 
 For the full rundown — process boundaries, schema migration rules, layout algorithms, gotchas — see [CLAUDE.md](CLAUDE.md).
 
+## Tests
+
+```bash
+npm test               # one-shot run
+npm run test:watch     # watch mode
+npm run test:coverage  # with v8 coverage and 90% thresholds enforced
+```
+
+339 tests across the main process, preload bridge, and renderer (React Testing Library + jsdom). `better-sqlite3` is aliased to a separately installed copy in tests so the Electron-rebuilt binary in `node_modules/better-sqlite3` doesn't have to be rebuilt against the Node ABI.
+
+Latest coverage:
+
+| Metric     | Coverage |
+| ---------- | -------- |
+| Statements | 96.5%    |
+| Branches   | 90.97%   |
+| Functions  | 97.12%   |
+| Lines      | 98.82%   |
+
 ## Roadmap
 
 - Windows support (see [#2](https://github.com/rencryptofish/calendar/issues/2))
 - Linux support (see [#3](https://github.com/rencryptofish/calendar/issues/3))
 - Pre-built binaries / GitHub Releases (see [#4](https://github.com/rencryptofish/calendar/issues/4))
-- Tests (see [#5](https://github.com/rencryptofish/calendar/issues/5))
 
 ## Contributing
 

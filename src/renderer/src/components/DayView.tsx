@@ -8,6 +8,8 @@ import {
   isSameDay
 } from '../utils/dates'
 import { eventStyleVars } from '../utils/colors'
+import { userRsvpStatus, rsvpVisual } from '../utils/rsvp'
+import { getPrefsSnapshot } from '../utils/prefsSnapshot'
 import { EventCard } from './EventCard'
 import { TimeGutter } from './TimeGutter'
 import { NowIndicator } from './NowIndicator'
@@ -199,23 +201,35 @@ export function DayView(props: DayViewProps): JSX.Element {
         <div className={styles.allDay}>
           <div className={styles.allDaySpacer} />
           <div className={styles.allDayCol}>
-            {allDayEvents.map((evt) => (
-              <button
-                type="button"
-                key={`${evt.uid}-allday`}
-                className={styles.allDayChip}
-                style={eventStyleVars(evt.color)}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onEventClick?.(evt)
-                }}
-                title={evt.summary || '(No title)'}
-              >
-                <span className={styles.allDayChipText}>
-                  {evt.summary || '(No title)'}
-                </span>
-              </button>
-            ))}
+            {allDayEvents.map((evt) => {
+              const visual = rsvpVisual(userRsvpStatus(evt, getPrefsSnapshot().userEmail))
+              const rsvpCls =
+                visual === 'declined'
+                  ? styles.rsvpDeclined
+                  : visual === 'tentative'
+                    ? styles.rsvpTentative
+                    : visual === 'pending'
+                      ? styles.rsvpPending
+                      : ''
+              const cls = rsvpCls ? `${styles.allDayChip} ${rsvpCls}` : styles.allDayChip
+              return (
+                <button
+                  type="button"
+                  key={`${evt.uid}-allday`}
+                  className={cls}
+                  style={eventStyleVars(evt.color)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onEventClick?.(evt)
+                  }}
+                  title={evt.summary || '(No title)'}
+                >
+                  <span className={styles.allDayChipText}>
+                    {evt.summary || '(No title)'}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
       )}

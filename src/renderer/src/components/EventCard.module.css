@@ -83,3 +83,32 @@
   text-overflow: ellipsis;
   min-width: 0;
 }
+
+/* ---- RSVP visual treatments ---- */
+
+.rsvpDeclined {
+  opacity: 0.55;
+  background-image:
+    linear-gradient(var(--evt-bg), var(--evt-bg)),
+    repeating-linear-gradient(
+      135deg,
+      transparent,
+      transparent 6px,
+      rgba(255, 255, 255, 0.04) 6px,
+      rgba(255, 255, 255, 0.04) 7px
+    );
+}
+
+.rsvpDeclined .title,
+.rsvpDeclined .compactTitle {
+  text-decoration: line-through;
+}
+
+.rsvpTentative {
+  border-left-style: dashed;
+}
+
+.rsvpPending {
+  border-left-style: dotted;
+  opacity: 0.85;
+}

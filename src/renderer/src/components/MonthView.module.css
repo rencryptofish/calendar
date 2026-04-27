@@ -233,3 +233,55 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+
+/* ---- RSVP visual treatments — all-day chip ---- */
+
+.allDayRsvpDeclined {
+  opacity: 0.55;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 6px,
+    rgba(255, 255, 255, 0.06) 6px,
+    rgba(255, 255, 255, 0.06) 7px
+  );
+}
+
+.allDayRsvpDeclined .chipText {
+  text-decoration: line-through;
+}
+
+.allDayRsvpTentative {
+  outline: 1px dashed currentColor;
+  outline-offset: -2px;
+}
+
+.allDayRsvpPending {
+  opacity: 0.85;
+  outline: 1px dotted currentColor;
+  outline-offset: -2px;
+}
+
+/* ---- RSVP visual treatments — timed chip (text + dot) ---- */
+
+.timedRsvpDeclined {
+  opacity: 0.55;
+}
+
+.timedRsvpDeclined .chipTitle,
+.timedRsvpDeclined .chipTime {
+  text-decoration: line-through;
+}
+
+.timedRsvpTentative .dot {
+  box-shadow: 0 0 0 1.5px var(--bg-primary), 0 0 0 2.5px currentColor;
+}
+
+.timedRsvpPending {
+  opacity: 0.85;
+}
+
+.timedRsvpPending .dot {
+  background-color: transparent !important;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}

@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { DateTime } from 'luxon'
-import type { CalendarConfig, CalendarEvent, View } from '../../shared/types'
+import type { CalendarConfig, CalendarEvent, Preferences, View } from '../../shared/types'
+import { DEFAULT_PREFERENCES } from '../../shared/types'
 import { Sidebar } from './components/Sidebar'
 import { Toolbar } from './components/Toolbar'
 import { WeekView } from './components/WeekView'
 import { DayView } from './components/DayView'
 import { MonthView } from './components/MonthView'
 import { Setup } from './components/Setup'
+import { Settings } from './components/Settings'
 import { EventDetails } from './components/EventDetails'
 import { formatTitle, navigate, rangeForView } from './utils/dates'
+import { setPrefsSnapshot } from './utils/prefsSnapshot'
 import styles from './App.module.css'
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000
@@ -30,15 +33,59 @@ export function App(): JSX.Element {
   const [calendarVisible, setCalendarVisible] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editingConfig, setEditingConfig] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+  const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES)
+
+  /**
+   * Tracks whether we've already synced the view from `prefs.defaultView` on
+   * the initial prefs load. Once the user picks a view manually (via keyboard
+   * or toolbar), subsequent prefs.onChange events should not stomp on that.
+   */
+  const appliedDefaultViewRef = useRef<boolean>(false)
 
   const closeDetails = useCallback(() => setSelectedEvent(null), [])
+
+  /** Manual view change — also locks out future "apply defaultView" syncs. */
+  const handleViewChange = useCallback((next: View) => {
+    setView(next)
+    appliedDefaultViewRef.current = true
+  }, [])
 
   useEffect(() => {
     window.calendar.getConfig().then(cfg => {
       setConfigState(cfg ?? 'missing')
     })
   }, [])
+
+  // Load prefs once and subscribe to live updates from main.
+  useEffect(() => {
+    let mounted = true
+    window.preferences.get().then(p => {
+      if (!mounted) return
+      setPrefs(p)
+      setPrefsSnapshot(p)
+      // First-time load: apply the user's chosen default view if they haven't
+      // already navigated away. After this point the user's view selection wins.
+      if (!appliedDefaultViewRef.current) {
+        setView(p.defaultView)
+        appliedDefaultViewRef.current = true
+      }
+    })
+    const unsubscribe = window.preferences.onChange(p => {
+      setPrefs(p)
+      setPrefsSnapshot(p)
+    })
+    return () => {
+      mounted = false
+      unsubscribe()
+    }
+  }, [])
+
+  // Theme: drive the data attribute that the CSS keys off of.
+  useEffect(() => {
+    document.documentElement.dataset.theme = prefs.theme
+  }, [prefs.theme])
 
   /** DB-only read for the current view — cheap, non-blocking from the user's POV. */
   const fetchEvents = useCallback(async () => {
@@ -117,12 +164,15 @@ export function App(): JSX.Element {
         e.preventDefault()
       } else if (k === 'd' || k === 'D') {
         setView('day')
+        appliedDefaultViewRef.current = true
         e.preventDefault()
       } else if (k === 'w' || k === 'W') {
         setView('week')
+        appliedDefaultViewRef.current = true
         e.preventDefault()
       } else if (k === 'm' || k === 'M') {
         setView('month')
+        appliedDefaultViewRef.current = true
         e.preventDefault()
       } else if (k === 'j' || k === 'J' || k === 'ArrowRight') {
         setAnchor(a => navigate(a, view, 1, daysInWeek))
@@ -133,10 +183,14 @@ export function App(): JSX.Element {
       } else if (/^[1-9]$/.test(k)) {
         setView('week')
         setDaysInWeek(Number(k))
+        appliedDefaultViewRef.current = true
         e.preventDefault()
       } else if (k === 'Escape') {
         if (selectedEvent) {
           closeDetails()
+          e.preventDefault()
+        } else if (settingsOpen) {
+          setSettingsOpen(false)
           e.preventDefault()
         } else if (editingConfig) {
           setEditingConfig(false)
@@ -149,7 +203,7 @@ export function App(): JSX.Element {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [view, daysInWeek, editingConfig, triggerRefresh, selectedEvent, closeDetails])
+  }, [view, daysInWeek, editingConfig, settingsOpen, triggerRefresh, selectedEvent, closeDetails])
 
   const title = useMemo(() => formatTitle(anchor, view), [anchor, view])
 
@@ -185,6 +239,7 @@ export function App(): JSX.Element {
 
   const cfg: CalendarConfig = configState
   const visibleEvents = calendarVisible ? events : []
+  const weekStartsOn: 0 | 1 = prefs.weekStartDay === 'monday' ? 1 : 0
 
   return (
     <div className={styles.app}>
@@ -198,7 +253,8 @@ export function App(): JSX.Element {
         onRefresh={triggerRefresh}
         refreshing={refreshing}
         lastSyncAt={lastSyncAt}
-        onOpenSettings={() => setEditingConfig(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        weekStartsOn={weekStartsOn}
       />
       <div className={styles.main}>
         <Toolbar
@@ -207,7 +263,7 @@ export function App(): JSX.Element {
           onPrev={() => setAnchor(a => navigate(a, view, -1, daysInWeek))}
           onNext={() => setAnchor(a => navigate(a, view, 1, daysInWeek))}
           view={view}
-          onViewChange={setView}
+          onViewChange={handleViewChange}
         />
         {error && (
           <div className={styles.errorBanner}>
@@ -223,6 +279,7 @@ export function App(): JSX.Element {
               anchor={anchor}
               events={visibleEvents}
               daysInWeek={daysInWeek}
+              weekStartsOn={weekStartsOn}
               onEventClick={setSelectedEvent}
             />
           )}
@@ -237,9 +294,10 @@ export function App(): JSX.Element {
             <MonthView
               anchor={anchor}
               events={visibleEvents}
+              weekStartsOn={weekStartsOn}
               onSelectDate={d => {
                 setAnchor(d)
-                setView('day')
+                handleViewChange('day')
               }}
               onEventClick={setSelectedEvent}
             />
@@ -254,6 +312,17 @@ export function App(): JSX.Element {
         anchor={anchor}
         calendarName={cfg.calendarName}
       />
+      {settingsOpen && (
+        <Settings
+          prefs={prefs}
+          icsUrl={cfg.icsUrl}
+          onClose={() => setSettingsOpen(false)}
+          onChangeSource={() => {
+            setSettingsOpen(false)
+            setEditingConfig(true)
+          }}
+        />
+      )}
     </div>
   )
 }

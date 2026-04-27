@@ -58,6 +58,59 @@
   word-wrap: break-word;
 }
 
+/* ---- "Your RSVP" badge ---- */
+
+.yourRsvp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+
+.yourRsvpDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.yourRsvpLabel {
+  white-space: nowrap;
+}
+
+.yourRsvpAccepted {
+  background: rgba(15, 123, 108, 0.20);
+  color: #9BD4CA;
+  border-color: rgba(15, 123, 108, 0.45);
+}
+
+.yourRsvpDeclined {
+  background: rgba(212, 76, 71, 0.20);
+  color: #F0B4B1;
+  border-color: rgba(212, 76, 71, 0.45);
+}
+
+.yourRsvpTentative {
+  background: rgba(203, 145, 47, 0.20);
+  color: #EBCE95;
+  border-color: rgba(203, 145, 47, 0.45);
+}
+
+.yourRsvpPending {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+}
+
 .timeBlock {
   margin-bottom: 20px;
 }
@@ -343,6 +396,15 @@
 
 .agendaItem:hover {
   background: var(--bg-hover);
+}
+
+.agendaItemDeclined {
+  opacity: 0.55;
+}
+
+.agendaItemDeclined .agendaTitle,
+.agendaItemDeclined .agendaTime {
+  text-decoration: line-through;
 }
 
 .agendaDot {

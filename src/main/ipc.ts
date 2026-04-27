@@ -3,7 +3,8 @@ import { loadConfig, saveConfig, clearConfig } from './storage'
 import { getEventsForRange, forceRefresh } from './ics'
 import { updateTrayNow } from './tray'
 import { dismiss, joinMeeting, onEventsUpdated, sendCurrentPayload } from './notification'
-import type { CalendarConfig, FetchRange } from '../shared/types'
+import { loadPreferences, savePreferences } from './preferences'
+import type { CalendarConfig, FetchRange, Preferences } from '../shared/types'
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('calendar:getConfig', () => loadConfig())
@@ -39,5 +40,11 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('notification:join', (_e, key: string, url: string) => {
     if (typeof key === 'string' && typeof url === 'string') joinMeeting(key, url)
+  })
+
+  ipcMain.handle('preferences:get', () => loadPreferences())
+
+  ipcMain.handle('preferences:set', async (_e, partial: Partial<Preferences>) => {
+    return savePreferences(partial ?? {})
   })
 }

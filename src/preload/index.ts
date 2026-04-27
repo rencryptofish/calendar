@@ -3,7 +3,8 @@ import type {
   CalendarConfig,
   CalendarEvent,
   FetchRange,
-  MeetingNotification
+  MeetingNotification,
+  Preferences
 } from '../shared/types'
 
 const api = {
@@ -40,8 +41,22 @@ const notifications = {
     ipcRenderer.invoke('notification:join', key, url)
 }
 
+const preferences = {
+  get: (): Promise<Preferences> => ipcRenderer.invoke('preferences:get'),
+  set: (partial: Partial<Preferences>): Promise<Preferences> =>
+    ipcRenderer.invoke('preferences:set', partial),
+  /** Subscribe to preference updates (returns unsubscribe). */
+  onChange: (cb: (prefs: Preferences) => void): (() => void) => {
+    const listener = (_e: unknown, prefs: Preferences): void => cb(prefs)
+    ipcRenderer.on('preferences:updated', listener)
+    return () => ipcRenderer.removeListener('preferences:updated', listener)
+  }
+}
+
 contextBridge.exposeInMainWorld('calendar', api)
 contextBridge.exposeInMainWorld('notifications', notifications)
+contextBridge.exposeInMainWorld('preferences', preferences)
 
 export type CalendarApi = typeof api
 export type NotificationsApi = typeof notifications
+export type PreferencesApi = typeof preferences
