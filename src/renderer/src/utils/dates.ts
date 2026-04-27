@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import type { View } from '../../../shared/types'
 
-/** 0 = Sunday start, 1 = Monday start. Notion Calendar lets the user pick; we default to Sunday. */
+/** 0 = Sunday start, 1 = Monday start. Default Sunday; could be made configurable later. */
 export type WeekStart = 0 | 1
 
 export function startOfWeek(d: DateTime, weekStartsOn: WeekStart = 0): DateTime {
@@ -97,7 +97,7 @@ export function eventEnd(e: { end: string; allDay: boolean }): DateTime {
   return DateTime.fromISO(e.end).setZone(DateTime.local().zoneName)
 }
 
-/** Weekday single-letter headers. Notion uses S M T W T F S. */
+/** Weekday single-letter headers: S M T W T F S. */
 export const WEEKDAY_LETTERS_SUN = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 export const WEEKDAY_LETTERS_MON = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 export const WEEKDAY_SHORT_SUN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

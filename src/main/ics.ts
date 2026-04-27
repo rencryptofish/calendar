@@ -148,7 +148,8 @@ async function doFetchAndStore(
 ): Promise<void> {
   const meta = getCalendarMeta(calendarId)
   const headers: Record<string, string> = {
-    Accept: 'text/calendar, text/plain;q=0.8, */*;q=0.1'
+    Accept: 'text/calendar, text/plain;q=0.8, */*;q=0.1',
+    'User-Agent': 'ical-calendar-viewer/0.1.0 (+https://github.com/rencryptofish/calendar)'
   }
   if (meta?.etag) headers['If-None-Match'] = meta.etag
   if (meta?.lastModified) headers['If-Modified-Since'] = meta.lastModified

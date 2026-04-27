@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repo.
 
 ## What this is
 
-A read-only Electron desktop calendar. The user pastes a Google Calendar **secret iCal URL**; the app fetches the ICS feed, expands recurrences, stores events in SQLite, and renders Notion-Calendar-style day/week/month views. No write-back to Google — this is strictly a viewer.
+A read-only Electron desktop calendar. The user pastes a Google Calendar **secret iCal URL**; the app fetches the ICS feed, expands recurrences, stores events in SQLite, and renders day/week/month views. No write-back to Google — this is strictly a viewer.
 
 Stack: Electron 34 · electron-vite · React 19 · TypeScript (strict) · better-sqlite3 · ical.js · luxon.
 

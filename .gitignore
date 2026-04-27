@@ -10,3 +10,5 @@ release
 *.tsbuildinfo
 .playwright-mcp/
 /*.png
+# Allow committed user-facing screenshots even if /*.png is loosened in the future.
+!docs/screenshots/*.png

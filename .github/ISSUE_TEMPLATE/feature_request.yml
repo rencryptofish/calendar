@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest a new feature or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement. Please search existing issues and discussions before submitting.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What gap or pain point does this address? Describe the situation, not the solution.
+      placeholder: When I have back-to-back meetings, I cannot tell at a glance which one is starting next.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the experience from a user's perspective. Avoid implementation details.
+      placeholder: A subtle highlight on the next upcoming event in day and week views.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches you thought about and why you ruled them out.
+    validations:
+      required: false
+
+  - type: input
+    id: audience
+    attributes:
+      label: Who benefits
+      description: Who is this for? (e.g. "anyone with overlapping meetings", "tray-only users")
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have searched existing issues and discussions
+          required: true

@@ -1,0 +1,18 @@
+Calendar (ical-calendar-viewer)
+Copyright (c) 2026 rencryptofish
+Licensed under the MIT License -- see LICENSE.
+
+This product includes the following third-party software:
+
+  ical.js (MPL-2.0)
+    https://github.com/kewisch/ical.js
+    The MPL-2.0 license is file-level copyleft. We use the unmodified
+    npm package; modifications, if any are ever made, must be released
+    under MPL-2.0.
+
+  Other significant runtime dependencies (each with their own license,
+  see node_modules/<package>/LICENSE):
+    - electron (MIT)
+    - better-sqlite3 (MIT)
+    - luxon (MIT)
+    - react, react-dom (MIT)

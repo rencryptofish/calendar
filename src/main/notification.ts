@@ -8,8 +8,8 @@ import type { CalendarEvent, MeetingNotification } from '../shared/types'
 
 /**
  * Pre-meeting floating notification. A frameless, always-on-top BrowserWindow
- * pinned to the top-right corner of the primary display's work area, modeled
- * after Notion Calendar's "Join conferencing" popup.
+ * pinned to the top-right corner of the primary display's work area — a small
+ * "Join meeting" popup that appears just before a meeting starts.
  *
  * One window holds every currently-active notification; the renderer stacks
  * them vertically. When no notification is active the window is hidden (not

@@ -1,8 +1,29 @@
 {
-  "name": "notion-calendar-readonly",
+  "name": "ical-calendar-viewer",
   "version": "0.1.0",
-  "private": true,
-  "description": "Read-only Notion-Calendar-style desktop app for a Google Calendar secret iCal link",
+  "description": "Read-only desktop viewer for a Google Calendar secret iCal feed. macOS, Electron + React.",
+  "license": "MIT",
+  "author": {
+    "name": "rencryptofish",
+    "url": "https://github.com/rencryptofish"
+  },
+  "homepage": "https://github.com/rencryptofish/calendar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rencryptofish/calendar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rencryptofish/calendar/issues"
+  },
+  "keywords": [
+    "electron",
+    "calendar",
+    "ical",
+    "google-calendar",
+    "macos",
+    "react",
+    "typescript"
+  ],
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -15,7 +36,7 @@
     "dist": "electron-vite build && electron-builder --mac && codesign --sign - --deep --force release/mac-arm64/Calendar.app"
   },
   "build": {
-    "appId": "com.rencryptofish.calendar",
+    "appId": "io.github.rencryptofish.calendar",
     "productName": "Calendar",
     "directories": {
       "output": "release"
@@ -36,6 +57,9 @@
       "identity": null,
       "gatekeeperAssess": false
     }
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "better-sqlite3": "^11.5.0",

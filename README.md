@@ -1,26 +1,48 @@
 # Calendar
 
-A read-only, Notion-Calendar-style desktop app for viewing a Google Calendar via its secret iCal URL. Built with Electron, React 19, and TypeScript.
+Read-only desktop viewer for a Google Calendar secret iCal feed.
 
-> This app does not write to your calendar. It fetches the ICS feed, caches it locally, and renders day/week/month views.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/rencryptofish/calendar/actions/workflows/ci.yml/badge.svg)](https://github.com/rencryptofish/calendar/actions/workflows/ci.yml)
+
+## Why this exists
+
+I wanted to see my Google Calendar without launching a browser tab or installing the proprietary clients. This is a tiny Electron app that fetches the ICS feed, caches it locally, and renders day/week/month views. It does not write back to Google.
 
 ## Features
 
 - Day, week (1–9 days), and month views
 - Sidebar mini-calendar with today highlight and quick navigation
-- Event details panel with attendees, organizer, RSVP status, and one-click join for Meet / Zoom / Teams / Webex / Jitsi / Whereby / Around / Chime
-- All-day events laid out as multi-day bars; timed events use a Google-Calendar-style cascade for overlaps
+- Event details panel with attendees, organizer, RSVP status, and one-click join for Meet, Zoom, Teams, Webex, Jitsi, Whereby, Around, and Chime
+- All-day events laid out as multi-day bars; timed events use a cascade overlap layout that preserves titles on the underlying block
 - macOS menu-bar widget showing the current or next event with time remaining, plus a 5-item upcoming preview
 - Encrypted local config via Electron `safeStorage`
 - Conditional HTTP fetches (`If-None-Match` / `If-Modified-Since`) and a local SQLite cache, so the app works offline once you've synced once
-- Keyboard-first: `t` today · `d`/`w`/`m` view · `j`/`k` or arrows to navigate · `1`–`9` days in week · `r` refresh · `Esc` close panel/settings
+- Keyboard-first navigation
 
-## Getting started
+## Requirements
+
+- macOS 12+ on Apple Silicon
+- Node.js 20+
+
+Windows and Linux are not yet supported — see the [roadmap](#roadmap). Intel Macs may work but aren't tested; `electron-builder` is configured for `arm64` only.
+
+## Install
 
 ```bash
+git clone https://github.com/rencryptofish/calendar.git
+cd calendar
 npm install
 npm run dev
 ```
+
+`postinstall` runs `electron-rebuild` to compile `better-sqlite3` against Electron's embedded Node. The first install can take a minute. If you hit a `NODE_MODULE_VERSION` error after installing, run:
+
+```bash
+npx electron-rebuild -f -w better-sqlite3
+```
+
+## Configuration / first run
 
 On first launch you'll be asked for your calendar's **Secret address in iCal format**. In Google Calendar:
 
@@ -29,32 +51,53 @@ On first launch you'll be asked for your calendar's **Secret address in iCal for
 3. Copy **Secret address in iCal format** (must end in `/basic.ics`)
 4. Paste into the setup screen
 
-> Anyone holding that URL can read your calendar. Treat it like a password. If it leaks, reset it from Google Calendar settings.
+> Anyone with this URL can read your calendar. Treat it like a password. If it leaks, reset it from Google Calendar settings.
 
-## Scripts
+## Keyboard shortcuts
 
-| Command | What it does |
+| Key | Action |
 | --- | --- |
-| `npm run dev` | Start the Electron app with Vite HMR for the renderer |
-| `npm run build` | Type-check then build the main, preload, and renderer bundles to `out/` |
-| `npm start` | Preview the production build |
-| `npm run typecheck` | Type-check both the Node (main/preload) and web (renderer) projects |
-
-`postinstall` runs `electron-rebuild` to compile `better-sqlite3` against Electron's embedded Node. If you hit a native-module error after installing, re-run `npm install` or `npx electron-rebuild -f -w better-sqlite3`.
-
-## Requirements
-
-- Node.js 20+
-- Electron 34 (installed as a dev dep)
-- macOS, Windows, or Linux — the menu-bar widget is macOS-only; the rest works cross-platform
+| `t` | Today |
+| `d` / `w` / `m` | Day / Week / Month view |
+| `j` / `k` or `←` / `→` | Navigate previous/next |
+| `1`–`9` | Days shown in week view |
+| `r` | Refresh |
+| `Esc` | Close panel/settings |
 
 ## Where data lives
 
 - Calendar config (encrypted): `<userData>/calendar-config.bin`
 - Event cache (SQLite): `<userData>/calendar.db`
 
-`<userData>` resolves to the per-platform Electron user data directory (e.g. `~/Library/Application Support/notion-calendar-readonly` on macOS).
+On macOS, `<userData>` resolves to `~/Library/Application Support/Calendar/`.
+
+## Architecture overview
+
+Three Electron processes, configured in `electron.vite.config.ts`:
+
+- **Main** (`src/main/`) — Node. Database, ICS fetcher, IPC handlers, macOS tray.
+- **Preload** (`src/preload/`) — Sandboxed bridge. Exposes `window.calendar` via `contextBridge`.
+- **Renderer** (`src/renderer/`) — React app, no Node access (`contextIsolation: true`, `sandbox: true`).
+
+The IPC surface is defined once in `src/main/ipc.ts` and mirrored in `src/preload/index.ts`. SQLite uses WAL mode with PRAGMA-based migrations in `src/main/db.ts`. Recurrence expansion runs through `ical.js` and materializes `EXPAND_YEARS_BACK = 2` to `EXPAND_YEARS_FORWARD = 3` years around now. Conditional fetches use stored `ETag` and `Last-Modified` headers; on `304` we just bump `fetched_at`, and on network failure we keep stale cache.
+
+For the full rundown — process boundaries, schema migration rules, layout algorithms, gotchas — see [CLAUDE.md](CLAUDE.md).
+
+## Roadmap
+
+- Windows support (see [#2](https://github.com/rencryptofish/calendar/issues/2))
+- Linux support (see [#3](https://github.com/rencryptofish/calendar/issues/3))
+- Pre-built binaries / GitHub Releases (see [#4](https://github.com/rencryptofish/calendar/issues/4))
+- Tests (see [#5](https://github.com/rencryptofish/calendar/issues/5))
+
+## Contributing
+
+Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and coding conventions.
+
+## Security
+
+Please do not file public issues for security problems. See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
 ## License
 
-Private / unreleased.
+MIT (see [LICENSE](LICENSE)). This project bundles `ical.js` (MPL-2.0) — see [NOTICE](NOTICE) for third-party attributions.
