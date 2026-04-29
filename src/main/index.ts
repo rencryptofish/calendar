@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
 import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
-import { setupDockIcon, teardownDockIcon } from './dock'
+import { setupDockIcon, teardownDockIcon, reapplyDockIcon } from './dock'
 import { startNotificationLoop, stopNotificationLoop } from './notification'
 import { onCalendarUpdated } from './ics'
 import { applyAutoLaunch, loadPreferences, onPreferencesChanged } from './preferences'
@@ -29,6 +29,16 @@ function createWindow(): void {
   })
 
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+
+  // macOS reverts app.dock.setIcon() to the bundle's default whenever the
+  // window is minimized, hidden, or closed; re-push our cached calendar icon
+  // on those state transitions so the dock keeps the day-of-month glyph.
+  mainWindow.on('minimize', reapplyDockIcon)
+  mainWindow.on('restore', reapplyDockIcon)
+  mainWindow.on('show', reapplyDockIcon)
+  mainWindow.on('hide', reapplyDockIcon)
+  mainWindow.on('focus', reapplyDockIcon)
+  mainWindow.on('close', reapplyDockIcon)
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (isSafeExternalUrl(url)) void shell.openExternal(url)

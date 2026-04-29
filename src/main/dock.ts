@@ -5,6 +5,7 @@ const ICON_SIZE = 512
 let updateTimer: ReturnType<typeof setTimeout> | null = null
 let resumeListener: (() => void) | null = null
 let currentDay = 0
+let currentIcon: NativeImage | null = null
 
 export function setupDockIcon(): void {
   if (process.platform !== 'darwin' || !app.dock) return
@@ -27,12 +28,28 @@ export function teardownDockIcon(): void {
   }
 }
 
+/**
+ * Re-apply the most recently rendered dock icon. macOS reverts the dock to the
+ * bundle's default icon when the main window is minimized, hidden, or closed
+ * (with the app still running); call this from those window events to keep our
+ * calendar glyph visible without re-rendering the canvas.
+ */
+export function reapplyDockIcon(): void {
+  if (process.platform !== 'darwin' || !app.dock) return
+  if (currentIcon) {
+    app.dock.setIcon(currentIcon)
+    return
+  }
+  void refresh()
+}
+
 async function refresh(): Promise<void> {
   const now = new Date()
   const day = now.getDate()
-  if (day === currentDay) return
+  if (day === currentDay && currentIcon) return
   try {
     const icon = await renderDayIcon(day, dayShortName(now))
+    currentIcon = icon
     app.dock?.setIcon(icon)
     currentDay = day
   } catch {
