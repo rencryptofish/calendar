@@ -9,6 +9,7 @@ import { DayView } from './components/DayView'
 import { MonthView } from './components/MonthView'
 import { Setup } from './components/Setup'
 import { Settings } from './components/Settings'
+import { Stats } from './components/Stats'
 import { EventDetails } from './components/EventDetails'
 import { formatTitle, navigate, rangeForView } from './utils/dates'
 import { setPrefsSnapshot } from './utils/prefsSnapshot'
@@ -34,6 +35,7 @@ export function App(): JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [editingConfig, setEditingConfig] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFERENCES)
 
@@ -157,6 +159,8 @@ export function App(): JSX.Element {
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      // Stats panel handles its own Esc; calendar shortcuts shouldn't fire underneath it.
+      if (statsOpen) return
 
       const k = e.key
       if (k === 't' || k === 'T') {
@@ -203,7 +207,7 @@ export function App(): JSX.Element {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [view, daysInWeek, editingConfig, settingsOpen, triggerRefresh, selectedEvent, closeDetails])
+  }, [view, daysInWeek, editingConfig, settingsOpen, statsOpen, triggerRefresh, selectedEvent, closeDetails])
 
   const title = useMemo(() => formatTitle(anchor, view), [anchor, view])
 
@@ -254,6 +258,7 @@ export function App(): JSX.Element {
         refreshing={refreshing}
         lastSyncAt={lastSyncAt}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenStats={() => setStatsOpen(true)}
         weekStartsOn={weekStartsOn}
       />
       <div className={styles.main}>
@@ -323,6 +328,7 @@ export function App(): JSX.Element {
           }}
         />
       )}
+      {statsOpen && <Stats onClose={() => setStatsOpen(false)} />}
     </div>
   )
 }

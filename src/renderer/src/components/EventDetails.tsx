@@ -311,10 +311,12 @@ function AgendaView({
   const dayEvents = useMemo(() => filterAndSortDayEvents(events, anchor), [events, anchor])
 
   // Index where the "now" line should be inserted: just above the first timed
-  // event that hasn't finished yet. All-day events stay above the line.
+  // event that hasn't STARTED yet. Events that have already started (whether
+  // finished or still ongoing) stay above the line — the line means "things
+  // below haven't started yet". All-day events also stay above.
   const nowLineIdx = useMemo(() => {
     if (!isToday) return -1
-    const idx = dayEvents.findIndex((e) => !e.allDay && eventEnd(e) > now)
+    const idx = dayEvents.findIndex((e) => !e.allDay && eventStart(e) > now)
     return idx === -1 ? dayEvents.length : idx
   }, [dayEvents, isToday, now])
 

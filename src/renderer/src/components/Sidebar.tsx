@@ -16,6 +16,7 @@ export interface SidebarProps {
   refreshing: boolean
   lastSyncAt?: Date
   onOpenSettings?: () => void
+  onOpenStats?: () => void
   weekStartsOn?: 0 | 1
 }
 
@@ -99,6 +100,27 @@ function SettingsIcon(): JSX.Element {
   )
 }
 
+function InsightsIcon(): JSX.Element {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2.5 13.5h11" />
+      <rect x="3.5" y="8" width="2.5" height="5" rx="0.5" />
+      <rect x="6.75" y="5" width="2.5" height="8" rx="0.5" />
+      <rect x="10" y="2.5" width="2.5" height="10.5" rx="0.5" />
+    </svg>
+  )
+}
+
 /**
  * Formats the last sync time.
  *  - < 60s  → "Synced just now"
@@ -128,6 +150,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     refreshing,
     lastSyncAt,
     onOpenSettings,
+    onOpenStats,
     weekStartsOn = 0
   } = props
 
@@ -192,6 +215,17 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         <div className={styles.bottomRow}>
           <span className={styles.syncLabel}>{syncLabel}</span>
           <div className={styles.bottomActions}>
+            {onOpenStats ? (
+              <button
+                type="button"
+                className={`${styles.iconBtn} no-drag`}
+                onClick={onOpenStats}
+                aria-label="Open insights"
+                title="Insights"
+              >
+                <InsightsIcon />
+              </button>
+            ) : null}
             {onOpenSettings ? (
               <button
                 type="button"
