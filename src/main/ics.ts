@@ -41,11 +41,14 @@ function ensureCalendarRow(cfg: CalendarConfig): string {
 // ---------------------------------------------------------------------------
 
 const REFRESH_MS = 30 * 60 * 1000
+const FETCH_TIMEOUT_MS = 30_000
+const MAX_ICS_BYTES = 10 * 1024 * 1024
 /** Expand this many years of recurrences around "now" on each fetch. */
 const EXPAND_YEARS_BACK = 2
 const EXPAND_YEARS_FORWARD = 3
 /** Safety cap to protect against pathological recurrence rules. */
 const MAX_ITERATIONS = 50_000
+const MAX_EXPANDED_EVENTS = 25_000
 
 /** Colors assigned deterministically per-uid. */
 const COLORS: EventColor[] = [
@@ -100,6 +103,7 @@ export async function getEventsForRange(range: FetchRange): Promise<CalendarEven
   const cfg = await loadConfig()
   if (!cfg) return []
 
+  ensureBackgroundRefresh()
   const calendarId = ensureCalendarRow(cfg)
 
   const meta = getCalendarMeta(calendarId)
@@ -107,8 +111,6 @@ export async function getEventsForRange(range: FetchRange): Promise<CalendarEven
     // First fetch for this URL — block until we have events to show.
     await fetchAndStore(cfg.icsUrl, calendarId, cfg.color)
   }
-
-  ensureBackgroundRefresh(cfg.icsUrl, calendarId, cfg.color)
 
   const events = getEventsInRange(calendarId, toRangeQuery(range))
   if (cfg.calendarName) {
@@ -120,9 +122,16 @@ export async function getEventsForRange(range: FetchRange): Promise<CalendarEven
 export async function forceRefresh(): Promise<void> {
   const cfg = await loadConfig()
   if (!cfg) return
+  ensureBackgroundRefresh()
   const calendarId = ensureCalendarRow(cfg)
   clearValidators(calendarId)
   await fetchAndStore(cfg.icsUrl, calendarId, cfg.color)
+}
+
+export function stopCalendarRefreshLoop(): void {
+  if (!refreshTimer) return
+  clearInterval(refreshTimer)
+  refreshTimer = null
 }
 
 // ---------------------------------------------------------------------------
@@ -160,16 +169,27 @@ async function doFetchAndStore(
   if (meta?.lastModified) headers['If-Modified-Since'] = meta.lastModified
 
   let res: Response
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    res = await fetch(url, { headers, redirect: 'follow' })
+    res = await raceWithAbort(
+      fetch(url, { headers, redirect: 'follow', signal: controller.signal }),
+      controller.signal,
+      'ICS fetch'
+    )
   } catch (err) {
+    clearTimeout(timeout)
     // Network down — DB holds last successful fetch; leave it in place.
     if (meta?.fetchedAt) return
+    if (controller.signal.aborted) {
+      throw new Error(`ICS fetch timed out after ${FETCH_TIMEOUT_MS}ms`)
+    }
     const msg = err instanceof Error ? err.message : String(err)
     throw new Error(`ICS fetch failed and no cached data available: ${msg}`)
   }
 
   if (res.status === 304) {
+    clearTimeout(timeout)
     // Feed unchanged — bump fetched_at so we don't hammer it every query.
     updateFetchMeta(calendarId, {
       etag: meta?.etag ?? null,
@@ -183,16 +203,26 @@ async function doFetchAndStore(
   }
 
   if (!res.ok) {
+    clearTimeout(timeout)
     if (meta?.fetchedAt) return // keep stale data
     throw new Error(`ICS fetch failed: HTTP ${res.status} ${res.statusText}`)
   }
 
-  const text = await res.text()
   const now = DateTime.utc()
   const expandStart = now.minus({ years: EXPAND_YEARS_BACK }).startOf('year')
   const expandEnd = now.plus({ years: EXPAND_YEARS_FORWARD }).endOf('year')
 
-  const events = expand(text, expandStart.toISO()!, expandEnd.toISO()!, color)
+  let text: string
+  let events: CalendarEvent[]
+  try {
+    text = await readLimitedText(res, controller.signal)
+    events = expand(text, expandStart.toISO()!, expandEnd.toISO()!, color)
+  } catch (err) {
+    if (meta?.fetchedAt) return
+    throw err
+  } finally {
+    clearTimeout(timeout)
+  }
 
   replaceEvents(calendarId, events)
   updateFetchMeta(calendarId, {
@@ -205,19 +235,82 @@ async function doFetchAndStore(
   })
 }
 
-function ensureBackgroundRefresh(
-  url: string,
-  calendarId: string,
-  color: EventColor | undefined
-): void {
+function ensureBackgroundRefresh(): void {
   if (refreshTimer) return
   refreshTimer = setInterval(() => {
-    fetchAndStore(url, calendarId, color).catch(() => {
+    refreshConfiguredCalendar().catch(() => {
       /* swallow — next query will surface errors if persistent */
     })
   }, REFRESH_MS)
   const t = refreshTimer as unknown as { unref?: () => void }
   if (typeof t.unref === 'function') t.unref()
+}
+
+async function refreshConfiguredCalendar(): Promise<void> {
+  const cfg = await loadConfig()
+  if (!cfg) return
+  const calendarId = ensureCalendarRow(cfg)
+  await fetchAndStore(cfg.icsUrl, calendarId, cfg.color)
+}
+
+async function readLimitedText(res: Response, signal: AbortSignal): Promise<string> {
+  const contentLength = res.headers.get('content-length')
+  if (contentLength) {
+    const bytes = Number(contentLength)
+    if (Number.isFinite(bytes) && bytes > MAX_ICS_BYTES) {
+      throw new Error(`ICS feed is too large (${bytes} bytes, max ${MAX_ICS_BYTES})`)
+    }
+  }
+
+  if (!res.body) {
+    const text = await raceWithAbort(res.text(), signal, 'ICS body read')
+    const bytes = Buffer.byteLength(text, 'utf8')
+    if (bytes > MAX_ICS_BYTES) {
+      throw new Error(`ICS feed is too large (${bytes} bytes, max ${MAX_ICS_BYTES})`)
+    }
+    return text
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let text = ''
+
+  try {
+    while (true) {
+      const { done, value } = await raceWithAbort(reader.read(), signal, 'ICS body read')
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > MAX_ICS_BYTES) {
+        await reader.cancel().catch(() => {})
+        throw new Error(`ICS feed is too large (max ${MAX_ICS_BYTES} bytes)`)
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+    return text + decoder.decode()
+  } finally {
+    if (signal.aborted) {
+      await reader.cancel().catch(() => {})
+    }
+    try {
+      reader.releaseLock()
+    } catch {
+      /* stream may still be settling after an abort */
+    }
+  }
+}
+
+function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal, label: string): Promise<T> {
+  if (signal.aborted) {
+    return Promise.reject(new Error(`${label} timed out after ${FETCH_TIMEOUT_MS}ms`))
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(new Error(`${label} timed out after ${FETCH_TIMEOUT_MS}ms`))
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', onAbort)
+    })
+  })
 }
 
 function toRangeQuery(range: FetchRange): {
@@ -344,6 +437,9 @@ function expand(
   const emit = (ev: IcalEventLike, startDate: IcalTimeLike, endDate: IcalTimeLike): void => {
     const key = `${ev.uid}|${stableStartKey(startDate)}`
     if (emittedKeys.has(key)) return
+    if (out.length >= MAX_EXPANDED_EVENTS) {
+      throw new Error(`ICS expansion exceeded ${MAX_EXPANDED_EVENTS} events`)
+    }
     emittedKeys.add(key)
     out.push(materialize(ev, startDate, endDate, defaultColor))
   }

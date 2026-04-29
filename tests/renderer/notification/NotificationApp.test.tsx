@@ -41,6 +41,28 @@ describe('NotificationApp', () => {
     expect(screen.queryByRole('button', { name: /Join/ })).not.toBeInTheDocument()
   })
 
+  it('runs the countdown interval only while notifications are visible', () => {
+    render(<NotificationApp />)
+    expect(vi.getTimerCount()).toBe(0)
+
+    act(() => {
+      listener?.([{
+        key: 'k-visible',
+        summary: 'Visible',
+        start: '2026-04-22T15:05:00Z',
+        end: '2026-04-22T15:30:00Z',
+        provider: 'meet',
+        joinUrl: 'https://meet.google.com/abc-defg-hij'
+      }])
+    })
+    expect(vi.getTimerCount()).toBe(1)
+
+    act(() => {
+      listener?.([])
+    })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('renders a card when payload arrives', () => {
     render(<NotificationApp />)
     act(() => {

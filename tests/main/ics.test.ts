@@ -85,6 +85,10 @@ describe('ics', () => {
       const { closeDatabase } = await import('../../src/main/db')
       closeDatabase()
     } catch { /* ignore */ }
+    try {
+      const { stopCalendarRefreshLoop } = await import('../../src/main/ics')
+      stopCalendarRefreshLoop()
+    } catch { /* ignore */ }
     resetUserDataDir()
     vi.restoreAllMocks()
   })
@@ -319,6 +323,86 @@ describe('ics', () => {
       rangeEnd: '2026-05-01T00:00:00.000Z'
     })
     expect(events).toHaveLength(1)
+  })
+
+  it('rejects oversized feeds before reading the body when no cache exists', async () => {
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('', {
+        status: 200,
+        headers: { 'content-length': String(11 * 1024 * 1024) }
+      })
+    )
+
+    await expect(ics.forceRefresh()).rejects.toThrow(/too large/)
+  })
+
+  it('keeps stale data when a subsequent feed is oversized', async () => {
+    const { ics, storage, db } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    mockFetchOnce(SIMPLE_TIMED)
+    await ics.forceRefresh()
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('', {
+        status: 200,
+        headers: { 'content-length': String(11 * 1024 * 1024) }
+      })
+    )
+
+    await expect(ics.forceRefresh()).resolves.toBeUndefined()
+    const cid = db.calendarIdForUrl(ICS_URL)
+    expect(db.getEventsInRange(cid, {
+      startIso: '2026-04-01T00:00:00.000Z',
+      endIso: '2026-05-01T00:00:00.000Z',
+      startDate: '2026-04-01',
+      endDate: '2026-05-01'
+    })).toHaveLength(1)
+  })
+
+  it('times out hung fetches and clears the in-flight fetch slot', async () => {
+    vi.useFakeTimers()
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () => new Promise<Response>(() => {})
+    )
+
+    const first = ics.forceRefresh()
+    const firstError = first.catch(err => err)
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect((await firstError) as Error).toHaveProperty('message', expect.stringMatching(/timed out/))
+
+    fetchSpy.mockResolvedValueOnce(new Response(SIMPLE_TIMED, { status: 200 }))
+    await expect(ics.forceRefresh()).resolves.toBeUndefined()
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('background refresh reads the current saved config on each tick', async () => {
+    vi.useFakeTimers()
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(SIMPLE_TIMED, { status: 200 })
+    )
+
+    await ics.getEventsForRange({
+      rangeStart: '2026-04-01T00:00:00.000Z',
+      rangeEnd: '2026-05-01T00:00:00.000Z'
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    await storage.saveConfig({ icsUrl: OTHER_ICS_URL })
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2))
+
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([
+      ICS_URL,
+      OTHER_ICS_URL
+    ])
   })
 
   it('emits onCalendarUpdated after a successful fetch', async () => {

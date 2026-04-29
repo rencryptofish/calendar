@@ -1,7 +1,8 @@
 import { app, safeStorage } from 'electron'
-import { readFile, writeFile, unlink, mkdir } from 'node:fs/promises'
+import { readFile, unlink, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { atomicWriteFile } from './atomic-file'
 import type { CalendarConfig } from '../shared/types'
 
 function configDir(): string {
@@ -33,7 +34,7 @@ export async function saveConfig(cfg: CalendarConfig): Promise<void> {
   const out = safeStorage.isEncryptionAvailable()
     ? safeStorage.encryptString(json)
     : Buffer.from(json, 'utf8')
-  await writeFile(configPath(), out)
+  await atomicWriteFile(configPath(), out)
 }
 
 export async function clearConfig(): Promise<void> {

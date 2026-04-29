@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { electronMock, freshUserDataDir, getCurrentUserDataDir, resetUserDataDir } from '../electronMock'
 
@@ -117,6 +117,7 @@ describe('preferences', () => {
     const onDisk = JSON.parse(readFileSync(join(dir, 'preferences.json'), 'utf8'))
     expect(onDisk.theme).toBe('light')
     expect(onDisk.timeFormat).toBe('24h')
+    expect(readdirSync(dir).filter(name => name.endsWith('.tmp'))).toEqual([])
   })
 
   it('notifies subscribers on save', async () => {

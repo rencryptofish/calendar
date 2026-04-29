@@ -73,6 +73,20 @@ function makeBridge(initialConfig: CalendarConfig | null = null): {
   }
 }
 
+function deferred<T>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (reason?: unknown) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 describe('App', () => {
   beforeEach(() => {
     vi.useRealTimers()
@@ -302,6 +316,54 @@ describe('App', () => {
     ;(window as unknown as { preferences: PreferencesBridge }).preferences = makePreferencesBridge().bridge
     render(<App />)
     expect(await screen.findByText(/Couldn't load events:/)).toBeInTheDocument()
+  })
+
+  it('ignores stale getEvents responses that resolve after a newer request', async () => {
+    const cfg: CalendarConfig = { icsUrl: 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics' }
+    const { bridge } = makeBridge(cfg)
+    const first = deferred<CalendarEvent[]>()
+    const second = deferred<CalendarEvent[]>()
+    const oldEvent: CalendarEvent = {
+      uid: 'old',
+      summary: 'Old response event',
+      start: new Date(Date.now() + 60 * 60_000).toISOString(),
+      end: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+      allDay: false
+    }
+    const newEvent: CalendarEvent = {
+      uid: 'new',
+      summary: 'New response event',
+      start: new Date(Date.now() + 60 * 60_000).toISOString(),
+      end: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+      allDay: false
+    }
+    let calls = 0
+    bridge.getEvents = vi.fn(() => {
+      calls++
+      return calls === 1 ? first.promise : second.promise
+    })
+
+    ;(window as unknown as { calendar: CalendarBridge; preferences: PreferencesBridge }).calendar = bridge
+    ;(window as unknown as { preferences: PreferencesBridge }).preferences = makePreferencesBridge().bridge
+    render(<App />)
+    await screen.findByRole('button', { name: 'Today' })
+    await waitFor(() => expect(bridge.getEvents).toHaveBeenCalledTimes(1))
+
+    window.dispatchEvent(new FocusEvent('focus'))
+    await waitFor(() => expect(bridge.getEvents).toHaveBeenCalledTimes(2))
+
+    await act(async () => {
+      second.resolve([newEvent])
+      await second.promise
+    })
+    await waitFor(() => expect(screen.getAllByText('New response event').length).toBeGreaterThan(0))
+
+    await act(async () => {
+      first.resolve([oldEvent])
+      await first.promise
+    })
+    expect(screen.queryByText('Old response event')).not.toBeInTheDocument()
+    expect(screen.getAllByText('New response event').length).toBeGreaterThan(0)
   })
 
   it('Escape closes the editingConfig setup form', async () => {

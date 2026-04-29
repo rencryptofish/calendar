@@ -239,6 +239,18 @@ describe('tray', () => {
     expect(win!.isVisible()).toBe(false)
   })
 
+  it('ignores tray clicks when the window has already been destroyed', async () => {
+    const { tray } = await freshModules()
+    let win: { destroy: () => void } | null = null
+    win = new (electronMock.BrowserWindow as unknown as { new (): typeof win })() as never
+    tray.setupTray(() => win as never)
+    const t = electronMock.Tray.instances[0] as { fire(event: string): void }
+
+    win.destroy()
+
+    expect(() => t.fire('click')).not.toThrow()
+  })
+
   it('"Refresh now" menu item triggers updateTrayNow', async () => {
     const { tray } = await freshModules()
     tray.setupTray(() => null)

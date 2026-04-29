@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { electronMock, freshUserDataDir, getCurrentUserDataDir, resetUserDataDir, setSafeStorageAvailable } from '../electronMock'
 
@@ -39,6 +39,7 @@ describe('storage', () => {
     // file should not be plain JSON when "encrypted"
     const bytes = readFileSync(join(getCurrentUserDataDir(), 'calendar-config.bin'))
     expect(bytes.toString('utf8').startsWith('enc:')).toBe(true)
+    expect(readdirSync(getCurrentUserDataDir()).filter(name => name.endsWith('.tmp'))).toEqual([])
   })
 
   it('saves and loads plaintext when safeStorage is unavailable', async () => {

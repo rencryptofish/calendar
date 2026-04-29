@@ -196,7 +196,7 @@ function buildMenu(upcoming: CalendarEvent[], now: DateTime): Menu {
 // ---------------------------------------------------------------------------
 
 function toggleWindow(): void {
-  const win = getWindow()
+  const win = getUsableWindow()
   if (!win) return
   if (win.isVisible() && win.isFocused()) {
     win.hide()
@@ -208,11 +208,17 @@ function toggleWindow(): void {
 }
 
 function showWindow(): void {
-  const win = getWindow()
+  const win = getUsableWindow()
   if (!win) return
   if (!win.isVisible()) win.show()
   win.focus()
   app.focus({ steal: true })
+}
+
+function getUsableWindow(): BrowserWindow | null {
+  const win = getWindow()
+  if (!win || win.isDestroyed()) return null
+  return win
 }
 
 // ---------------------------------------------------------------------------

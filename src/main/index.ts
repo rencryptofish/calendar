@@ -5,12 +5,12 @@ import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
 import { setupDockIcon, teardownDockIcon, reapplyDockIcon } from './dock'
 import { startNotificationLoop, stopNotificationLoop } from './notification'
-import { onCalendarUpdated } from './ics'
+import { onCalendarUpdated, stopCalendarRefreshLoop } from './ics'
 import { applyAutoLaunch, loadPreferences, onPreferencesChanged } from './preferences'
 
 let mainWindow: BrowserWindow | null = null
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 840,
@@ -29,6 +29,9 @@ function createWindow(): void {
   })
 
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
 
   // macOS reverts app.dock.setIcon() to the bundle's default whenever the
   // window is minimized, hidden, or closed; re-push our cached calendar icon
@@ -50,12 +53,17 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  return mainWindow
 }
 
 app.whenReady().then(async () => {
   registerIpcHandlers()
   createWindow()
-  setupTray(() => mainWindow)
+  setupTray(() => {
+    if (!mainWindow || mainWindow.isDestroyed()) return createWindow()
+    return mainWindow
+  })
   setupDockIcon()
   startNotificationLoop()
 
@@ -95,6 +103,7 @@ app.on('will-quit', () => {
   destroyTray()
   teardownDockIcon()
   stopNotificationLoop()
+  stopCalendarRefreshLoop()
   closeDatabase()
 })
 

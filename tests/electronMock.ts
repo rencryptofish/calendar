@@ -91,21 +91,24 @@ export const electronMock = {
     constructor(_opts?: unknown) {
       ;(this.constructor as typeof Object & { instances: unknown[] }).instances.push(this)
     }
+    private assertAlive(): void {
+      if (this._destroyed) throw new TypeError('Object has been destroyed')
+    }
     setAlwaysOnTop(..._args: unknown[]): void { /* no-op */ }
     setVisibleOnAllWorkspaces(..._args: unknown[]): void { /* no-op */ }
     loadURL(..._args: unknown[]): void { /* no-op */ }
     loadFile(..._args: unknown[]): void { /* no-op */ }
     on(..._args: unknown[]): void { /* no-op */ }
     once(..._args: unknown[]): void { /* no-op */ }
-    show(): void { this._visible = true }
-    showInactive(): void { this._visible = true }
-    hide(): void { this._visible = false }
-    focus(): void { this._focused = true }
-    isVisible(): boolean { return this._visible }
-    isFocused(): boolean { return this._focused }
+    show(): void { this.assertAlive(); this._visible = true }
+    showInactive(): void { this.assertAlive(); this._visible = true }
+    hide(): void { this.assertAlive(); this._visible = false }
+    focus(): void { this.assertAlive(); this._focused = true }
+    isVisible(): boolean { this.assertAlive(); return this._visible }
+    isFocused(): boolean { this.assertAlive(); return this._focused }
     isDestroyed(): boolean { return this._destroyed }
     destroy(): void { this._destroyed = true }
-    setBounds(..._args: unknown[]): void { /* no-op */ }
+    setBounds(..._args: unknown[]): void { this.assertAlive() }
   },
   Tray: class {
     static instances: unknown[] = []

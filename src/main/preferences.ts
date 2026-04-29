@@ -1,7 +1,8 @@
 import { app } from 'electron'
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { atomicWriteFile } from './atomic-file'
 import { DEFAULT_PREFERENCES, type Preferences } from '../shared/types'
 
 function prefsDir(): string {
@@ -55,7 +56,7 @@ export async function savePreferences(partial: Partial<Preferences>): Promise<Pr
   const current = cached ?? (await loadPreferences())
   const next: Preferences = coerce({ ...current, ...partial })
   await mkdir(prefsDir(), { recursive: true })
-  await writeFile(prefsPath(), JSON.stringify(next, null, 2), 'utf8')
+  await atomicWriteFile(prefsPath(), JSON.stringify(next, null, 2), 'utf8')
   cached = next
   applyAutoLaunch(next.autoLaunch)
   for (const cb of listeners) cb(next)

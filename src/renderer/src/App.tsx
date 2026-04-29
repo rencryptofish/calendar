@@ -45,6 +45,7 @@ export function App(): JSX.Element {
    * or toolbar), subsequent prefs.onChange events should not stomp on that.
    */
   const appliedDefaultViewRef = useRef<boolean>(false)
+  const fetchSeqRef = useRef<number>(0)
 
   const closeDetails = useCallback(() => setSelectedEvent(null), [])
 
@@ -92,6 +93,7 @@ export function App(): JSX.Element {
   /** DB-only read for the current view — cheap, non-blocking from the user's POV. */
   const fetchEvents = useCallback(async () => {
     if (!isConfig(configState)) return
+    const seq = ++fetchSeqRef.current
     setError(null)
 
     const { start, end } = rangeForView(anchor, view, daysInWeek)
@@ -103,9 +105,11 @@ export function App(): JSX.Element {
         rangeStart: paddedStart.toUTC().toISO() ?? paddedStart.toISO()!,
         rangeEnd: paddedEnd.toUTC().toISO() ?? paddedEnd.toISO()!
       })
+      if (seq !== fetchSeqRef.current) return
       setEvents(evts)
       setLastSyncAt(new Date())
     } catch (e) {
+      if (seq !== fetchSeqRef.current) return
       setError(e instanceof Error ? e.message : String(e))
     }
   }, [configState, anchor, view, daysInWeek])

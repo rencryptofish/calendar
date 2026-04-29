@@ -35,6 +35,7 @@ const CARD_HEIGHT = 116
 const CARD_GAP = 8
 const WINDOW_PADDING_Y = 12
 const EDGE_INSET = 12
+const DISMISSED_RETENTION_MS = 24 * 60 * 60 * 1000
 
 // ---------------------------------------------------------------------------
 // State
@@ -43,7 +44,7 @@ const EDGE_INSET = 12
 let notificationWindow: BrowserWindow | null = null
 let scheduler: ReturnType<typeof setInterval> | null = null
 let lastPayload: MeetingNotification[] = []
-const dismissed = new Set<string>()
+const dismissed = new Map<string, number>()
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -82,7 +83,7 @@ export function joinMeeting(key: string, url: string): void {
 }
 
 export function dismiss(key: string): void {
-  dismissed.add(key)
+  dismissed.set(key, Date.now() + DISMISSED_RETENTION_MS)
   void tick()
 }
 
@@ -99,10 +100,17 @@ export function sendCurrentPayload(): void {
 
 async function tick(): Promise<void> {
   try {
+    pruneDismissed(Date.now())
     const payload = await collectActive()
     applyPayload(payload)
   } catch {
     // Never let notification errors tear anything else down.
+  }
+}
+
+function pruneDismissed(nowMs: number): void {
+  for (const [key, expiresAt] of dismissed) {
+    if (expiresAt <= nowMs) dismissed.delete(key)
   }
 }
 

@@ -7,14 +7,21 @@ export function NotificationApp(): JSX.Element {
   const [now, setNow] = useState<number>(() => Date.now())
 
   useEffect(() => {
-    const off = window.notifications.onUpdate((next) => setList(next))
+    const off = window.notifications.onUpdate((next) => {
+      setList(next)
+      if (next.length > 0) setNow(Date.now())
+    })
     void window.notifications.ready()
+    return off
+  }, [])
+
+  useEffect(() => {
+    if (list.length === 0) return undefined
     const tick = setInterval(() => setNow(Date.now()), 1000)
     return () => {
-      off()
       clearInterval(tick)
     }
-  }, [])
+  }, [list.length])
 
   if (list.length === 0) return <div className={styles.root} aria-hidden="true" />
 
