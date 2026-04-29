@@ -59,10 +59,10 @@ export function rangeForView(
   }
 }
 
-export function formatTitle(anchor: DateTime, view: View): string {
+export function formatTitle(anchor: DateTime, view: View, weekStartsOn: WeekStart = 0): string {
   if (view === 'day') return anchor.toFormat('cccc, LLLL d, yyyy')
   if (view === 'month') return anchor.toFormat('LLLL yyyy')
-  const s = startOfWeek(anchor)
+  const s = startOfWeek(anchor, weekStartsOn)
   const e = s.plus({ days: 6 })
   if (s.month === e.month) return s.toFormat('LLLL yyyy')
   if (s.year === e.year) return `${s.toFormat('LLL')} – ${e.toFormat('LLL yyyy')}`

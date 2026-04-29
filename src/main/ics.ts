@@ -62,7 +62,7 @@ const COLORS: EventColor[] = [
 const registeredTzids = new Set<string>()
 
 let refreshTimer: ReturnType<typeof setInterval> | null = null
-let inFlightFetch: Promise<void> | null = null
+const inFlightFetches = new Map<string, Promise<void>>()
 
 // ---------------------------------------------------------------------------
 // Update broadcast — anyone (index.ts, notification scheduler) can subscribe
@@ -130,15 +130,20 @@ export async function forceRefresh(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 function fetchAndStore(url: string, calendarId: string, color: EventColor | undefined): Promise<void> {
+  const inFlightFetch = inFlightFetches.get(calendarId)
   if (inFlightFetch) return inFlightFetch
+
   const task = doFetchAndStore(url, calendarId, color)
   // Broadcast only on success — callers of the returned promise still
   // receive any rejection through the normal channel.
   task.then(emitUpdated, () => {})
-  inFlightFetch = task.finally(() => {
-    inFlightFetch = null
+  const trackedFetch = task.finally(() => {
+    if (inFlightFetches.get(calendarId) === trackedFetch) {
+      inFlightFetches.delete(calendarId)
+    }
   })
-  return inFlightFetch
+  inFlightFetches.set(calendarId, trackedFetch)
+  return trackedFetch
 }
 
 async function doFetchAndStore(

@@ -16,6 +16,8 @@ npm run dev
 
 `postinstall` rebuilds `better-sqlite3` against Electron's embedded Node. If it fails, run `npx electron-rebuild -f -w better-sqlite3`.
 
+Tests use a separate `better-sqlite3-test` alias compiled against your local Node ABI. If `npm test` fails with a `NODE_MODULE_VERSION` error after switching Node versions, run `npm run rebuild:test-sqlite`.
+
 ## Coding conventions
 
 - TypeScript strict mode is on in both tsconfigs (`tsconfig.node.json` and `tsconfig.web.json`). Don't disable it.
@@ -28,6 +30,7 @@ npm run dev
 ## Before submitting a PR
 
 - `npm run typecheck` must pass (runs both Node and web configs).
+- `npm test` must pass.
 - `npm run build` must pass.
 - No new emojis.
 - Keep the diff focused. Unrelated cleanup belongs in a separate PR.

@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { DateTime } from 'luxon'
 import { loadConfig } from './storage'
 import { calendarIdForUrl, getEventsInRange, openDatabase } from './db'
-import { findValidatedMeetingLink } from './meeting-links'
+import { findValidatedMeetingLink, validateMeetingUrl } from './meeting-links'
 import type { CalendarEvent, MeetingNotification } from '../shared/types'
 
 /**
@@ -73,9 +73,11 @@ export function onEventsUpdated(): void {
   void tick()
 }
 
-/** Hand off to `shell.openExternal` and dismiss the card. */
+/** Re-validate the renderer-provided join URL before handing it to the OS. */
 export function joinMeeting(key: string, url: string): void {
-  void shell.openExternal(url)
+  const link = validateMeetingUrl(url)
+  if (!link) throw new TypeError('Invalid meeting URL')
+  void shell.openExternal(link.url)
   dismiss(key)
 }
 

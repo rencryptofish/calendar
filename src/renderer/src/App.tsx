@@ -209,7 +209,8 @@ export function App(): JSX.Element {
     return () => window.removeEventListener('keydown', handler)
   }, [view, daysInWeek, editingConfig, settingsOpen, statsOpen, triggerRefresh, selectedEvent, closeDetails])
 
-  const title = useMemo(() => formatTitle(anchor, view), [anchor, view])
+  const weekStartsOn: 0 | 1 = prefs.weekStartDay === 'monday' ? 1 : 0
+  const title = useMemo(() => formatTitle(anchor, view, weekStartsOn), [anchor, view, weekStartsOn])
 
   const handleSetupSubmit = useCallback(async (cfg: CalendarConfig) => {
     await window.calendar.setConfig(cfg)
@@ -243,8 +244,6 @@ export function App(): JSX.Element {
 
   const cfg: CalendarConfig = configState
   const visibleEvents = calendarVisible ? events : []
-  const weekStartsOn: 0 | 1 = prefs.weekStartDay === 'monday' ? 1 : 0
-
   return (
     <div className={styles.app}>
       <Sidebar

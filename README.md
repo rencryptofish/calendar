@@ -42,6 +42,12 @@ npm run dev
 npx electron-rebuild -f -w better-sqlite3
 ```
 
+Tests use the `better-sqlite3-test` alias, which is compiled for your local Node ABI. If `npm test` fails with a `NODE_MODULE_VERSION` error after changing Node versions, rebuild only the test alias:
+
+```bash
+npm run rebuild:test-sqlite
+```
+
 ## Configuration / first run
 
 On first launch you'll be asked for your calendar's **Secret address in iCal format**. In Google Calendar:
@@ -92,6 +98,8 @@ npm run test:coverage  # with v8 coverage and 90% thresholds enforced
 ```
 
 339 tests across the main process, preload bridge, and renderer (React Testing Library + jsdom). `better-sqlite3` is aliased to a separately installed copy in tests so the Electron-rebuilt binary in `node_modules/better-sqlite3` doesn't have to be rebuilt against the Node ABI.
+
+If that aliased test binary gets stale after a Node upgrade, run `npm run rebuild:test-sqlite`. It rebuilds `node_modules/better-sqlite3-test` without touching the Electron-rebuilt `better-sqlite3` install used by the app.
 
 Latest coverage:
 

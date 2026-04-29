@@ -61,6 +61,14 @@ describe('notification', () => {
     expect(spy).toHaveBeenCalledWith('https://meet.google.com/abc-defg-hij')
   })
 
+  it('joinMeeting rejects unvalidated meeting URLs before opening', async () => {
+    const { notif } = await freshModules()
+    const spy = vi.spyOn(electronMock.shell, 'openExternal')
+    expect(() => notif.joinMeeting('key1', 'javascript:alert(1)')).toThrow(TypeError)
+    expect(() => notif.joinMeeting('key1', 'https://example.com/meeting')).toThrow(TypeError)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('sendCurrentPayload is a no-op when no window exists', async () => {
     const { notif } = await freshModules()
     expect(() => notif.sendCurrentPayload()).not.toThrow()

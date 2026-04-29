@@ -140,6 +140,10 @@ describe('dates utils', () => {
       const t = formatTitle(DateTime.fromISO('2026-04-29T12:00:00'), 'week')
       expect(t).toMatch(/Apr.*May 2026/)
     })
+    it('renders week title using Monday-start weeks when requested', () => {
+      const t = formatTitle(DateTime.fromISO('2026-03-01T12:00:00'), 'week', 1)
+      expect(t).toMatch(/Feb.*Mar 2026/)
+    })
     it('renders week view spanning two years', () => {
       const t = formatTitle(DateTime.fromISO('2026-12-30T12:00:00'), 'week')
       expect(t).toMatch(/Dec 2026.*Jan 2027/)

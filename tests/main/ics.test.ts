@@ -41,6 +41,39 @@ function mockFetchOnce(body: string, init: { status?: number; headers?: Record<s
 }
 
 const ICS_URL = 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics'
+const OTHER_ICS_URL = 'https://calendar.google.com/calendar/ical/other/private-y/basic.ics'
+
+function deferredResponse(): {
+  promise: Promise<Response>
+  resolve: (response: Response) => void
+  reject: (reason?: unknown) => void
+} {
+  let resolve!: (response: Response) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<Response>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function deferredTextResponse(): {
+  response: Response
+  resolveText: (text: string) => void
+} {
+  let resolveText!: (text: string) => void
+  const textPromise = new Promise<string>(res => {
+    resolveText = res
+  })
+  const response = {
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    headers: new Headers(),
+    text: vi.fn(async () => textPromise)
+  } as unknown as Response
+  return { response, resolveText }
+}
 
 describe('ics', () => {
   beforeEach(() => {
@@ -447,11 +480,48 @@ describe('ics', () => {
     expect(events[0]!.end).toBe('2026-04-22')
   })
 
-  it.skip('coalesces concurrent fetches via inFlight promise — too timing-sensitive to test deterministically', () => {
-    // The deduplication branch (`if (inFlightFetch) return inFlightFetch`) only
-    // fires when a second fetchAndStore() call lands while the first is still
-    // pending its `fetch()` await. Reproducing that across vitest's test scheduler
-    // is flaky; the protection itself is exercised in production by the
-    // background timer + manual refresh racing.
+  it('coalesces concurrent fetches for the same calendar id', async () => {
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+
+    const response = deferredTextResponse()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response.response)
+
+    const first = ics.forceRefresh()
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+
+    const second = ics.forceRefresh()
+    await new Promise(resolve => setTimeout(resolve, 25))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    response.resolveText(SIMPLE_TIMED)
+    await Promise.all([first, second])
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not coalesce concurrent fetches for different calendar ids', async () => {
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+
+    const firstResponse = deferredResponse()
+    const secondResponse = deferredResponse()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+      if (String(url) === ICS_URL) return firstResponse.promise
+      if (String(url) === OTHER_ICS_URL) return secondResponse.promise
+      throw new Error(`unexpected fetch URL: ${String(url)}`)
+    })
+
+    const first = ics.forceRefresh()
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+
+    await storage.saveConfig({ icsUrl: OTHER_ICS_URL })
+    const second = ics.forceRefresh()
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2))
+
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toEqual([ICS_URL, OTHER_ICS_URL])
+
+    firstResponse.resolve(new Response(null, { status: 304, statusText: 'Not Modified' }))
+    secondResponse.resolve(new Response(SIMPLE_TIMED, { status: 200 }))
+    await Promise.all([first, second])
   })
 })

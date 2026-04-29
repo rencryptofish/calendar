@@ -31,7 +31,7 @@ function createWindow(): void {
   mainWindow.once('ready-to-show', () => mainWindow?.show())
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    if (isSafeExternalUrl(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
 
@@ -87,3 +87,13 @@ app.on('will-quit', () => {
   stopNotificationLoop()
   closeDatabase()
 })
+
+export function isSafeExternalUrl(raw: string): boolean {
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return false
+  }
+  return url.protocol === 'https:' || url.protocol === 'http:' || url.protocol === 'mailto:'
+}

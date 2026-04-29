@@ -3,6 +3,8 @@ import { electronMock, freshUserDataDir, resetUserDataDir } from '../electronMoc
 
 vi.mock('electron', () => electronMock)
 
+const ICS_URL = 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics'
+
 async function freshModules(): Promise<{
   ipc: typeof import('../../src/main/ipc')
   storage: typeof import('../../src/main/storage')
@@ -54,6 +56,14 @@ describe('ipc', () => {
     expect(r).toEqual(cfg)
   })
 
+  it('calendar:setConfig rejects malformed configs', async () => {
+    const { ipc } = await freshModules()
+    ipc.registerIpcHandlers()
+    await expect(electronMock.ipcMain.invoke('calendar:setConfig', null)).rejects.toThrow(TypeError)
+    await expect(electronMock.ipcMain.invoke('calendar:setConfig', { icsUrl: 'file:///tmp/a.ics' })).rejects.toThrow(TypeError)
+    await expect(electronMock.ipcMain.invoke('calendar:setConfig', { icsUrl: ICS_URL, color: 'teal' })).rejects.toThrow(TypeError)
+  })
+
   it('calendar:clearConfig wipes the config', async () => {
     const { ipc } = await freshModules()
     ipc.registerIpcHandlers()
@@ -93,6 +103,19 @@ END:VCALENDAR`,
     expect(Array.isArray(events)).toBe(true)
   })
 
+  it('calendar:getEvents rejects malformed fetch ranges', async () => {
+    const { ipc } = await freshModules()
+    ipc.registerIpcHandlers()
+    await expect(electronMock.ipcMain.invoke('calendar:getEvents', {
+      rangeStart: '2026-04-01',
+      rangeEnd: '2026-05-01T00:00:00.000Z'
+    })).rejects.toThrow(TypeError)
+    await expect(electronMock.ipcMain.invoke('calendar:getEvents', {
+      rangeStart: '2026-05-01T00:00:00.000Z',
+      rangeEnd: '2026-04-01T00:00:00.000Z'
+    })).rejects.toThrow(TypeError)
+  })
+
   it('preferences:get and preferences:set round-trip', async () => {
     const { ipc } = await freshModules()
     ipc.registerIpcHandlers()
@@ -109,20 +132,38 @@ END:VCALENDAR`,
     expect((r as { theme: string }).theme).toBe('dark')
   })
 
+  it('preferences:set rejects malformed preference partials', async () => {
+    const { ipc } = await freshModules()
+    ipc.registerIpcHandlers()
+    await expect(electronMock.ipcMain.invoke('preferences:set', 'dark')).rejects.toThrow(TypeError)
+    await expect(electronMock.ipcMain.invoke('preferences:set', { theme: 'system' })).rejects.toThrow(TypeError)
+    await expect(electronMock.ipcMain.invoke('preferences:set', { autoLaunch: 'yes' })).rejects.toThrow(TypeError)
+  })
+
   it('notification:dismiss accepts a string key', async () => {
     const { ipc } = await freshModules()
     ipc.registerIpcHandlers()
     await electronMock.ipcMain.invoke('notification:dismiss', 'k1')
-    await electronMock.ipcMain.invoke('notification:dismiss', 123) // ignored
+    expect(() => electronMock.ipcMain.invoke('notification:dismiss', 123)).toThrow(TypeError)
+    expect(() => electronMock.ipcMain.invoke('notification:dismiss', '')).toThrow(TypeError)
   })
 
-  it('notification:join accepts string key + url', async () => {
+  it('notification:join accepts valid string key + meeting url', async () => {
     const { ipc } = await freshModules()
     ipc.registerIpcHandlers()
     const spy = vi.spyOn(electronMock.shell, 'openExternal')
     await electronMock.ipcMain.invoke('notification:join', 'k1', 'https://meet.google.com/abc-defg-hij')
-    expect(spy).toHaveBeenCalled()
-    await electronMock.ipcMain.invoke('notification:join', null, 'x') // ignored
+    expect(spy).toHaveBeenCalledWith('https://meet.google.com/abc-defg-hij')
+  })
+
+  it('notification:join rejects malformed payloads and unsafe urls', async () => {
+    const { ipc } = await freshModules()
+    ipc.registerIpcHandlers()
+    const spy = vi.spyOn(electronMock.shell, 'openExternal')
+    expect(() => electronMock.ipcMain.invoke('notification:join', null, 'https://meet.google.com/abc-defg-hij')).toThrow(TypeError)
+    expect(() => electronMock.ipcMain.invoke('notification:join', 'k1', 'javascript:alert(1)')).toThrow(TypeError)
+    expect(() => electronMock.ipcMain.invoke('notification:join', 'k1', 'https://example.com/meeting')).toThrow(TypeError)
+    expect(spy).not.toHaveBeenCalled()
   })
 
   it('notification:ready does not throw', async () => {
