@@ -47,10 +47,10 @@ function ChevronRight(): JSX.Element {
   )
 }
 
-const VIEWS: { value: View; label: string }[] = [
-  { value: 'day', label: 'Day' },
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' }
+const VIEWS: { value: View; label: string; shortcut: string }[] = [
+  { value: 'day', label: 'Day', shortcut: 'd' },
+  { value: 'week', label: 'Week', shortcut: 'w' },
+  { value: 'month', label: 'Month', shortcut: 'm' }
 ]
 
 export function Toolbar(props: ToolbarProps): JSX.Element {
@@ -63,8 +63,10 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
           type="button"
           className={`${styles.todayBtn} no-drag`}
           onClick={onToday}
+          aria-label="Today"
+          aria-keyshortcuts="t"
         >
-          Today
+          Today <span className={styles.shortcut}>(t)</span>
         </button>
         <div className={styles.navGroup}>
           <button
@@ -98,10 +100,12 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
               type="button"
               role="tab"
               aria-selected={active}
+              aria-label={v.label}
+              aria-keyshortcuts={v.shortcut}
               className={`${styles.pill} ${active ? styles.pillActive : ''}`}
               onClick={() => onViewChange(v.value)}
             >
-              {v.label}
+              {v.label} <span className={styles.shortcut}>({v.shortcut})</span>
             </button>
           )
         })}

@@ -109,3 +109,9 @@
   background: var(--bg-active);
   color: var(--text-primary);
 }
+
+.shortcut {
+  color: var(--text-tertiary);
+  font-weight: 400;
+  margin-left: 2px;
+}
