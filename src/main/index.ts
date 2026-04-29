@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { registerIpcHandlers } from './ipc'
 import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
+import { setupDockIcon, teardownDockIcon } from './dock'
 import { startNotificationLoop, stopNotificationLoop } from './notification'
 import { onCalendarUpdated } from './ics'
 import { applyAutoLaunch, loadPreferences, onPreferencesChanged } from './preferences'
@@ -45,6 +46,7 @@ app.whenReady().then(async () => {
   registerIpcHandlers()
   createWindow()
   setupTray(() => mainWindow)
+  setupDockIcon()
   startNotificationLoop()
 
   // Reflect the persisted auto-launch preference into the OS login-item
@@ -81,6 +83,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   destroyTray()
+  teardownDockIcon()
   stopNotificationLoop()
   closeDatabase()
 })
