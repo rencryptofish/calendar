@@ -146,6 +146,20 @@ describe('DayView', () => {
     expect(screen.getByRole('button', { name: /Overnight/ })).toBeInTheDocument()
   })
 
+  it('renders a 24h timed event in the all-day row, not the time grid', () => {
+    const longTimed: CalendarEvent = {
+      uid: 'long',
+      summary: 'Reunions',
+      // Midnight EDT Apr 22 → midnight EDT Apr 23
+      start: '2026-04-22T04:00:00.000Z',
+      end: '2026-04-23T04:00:00.000Z',
+      allDay: false
+    }
+    const { container } = render(<DayView anchor={anchor} events={[longTimed]} />)
+    expect(container.querySelector('[class*="allDayChip"][title*="Reunions"]')).not.toBeNull()
+    expect(container.querySelector('[class*="card"][title*="Reunions"]')).toBeNull()
+  })
+
   it('drops invalid all-day strings', () => {
     const bad: CalendarEvent = {
       uid: 'bad', summary: 'Bad', allDay: true,

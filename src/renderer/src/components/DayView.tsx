@@ -5,7 +5,9 @@ import {
   eventStart,
   eventEnd,
   minutesSinceMidnight,
-  isSameDay
+  isSameDay,
+  isBannerLike,
+  bannerSpan
 } from '../utils/dates'
 import { eventStyleVars } from '../utils/colors'
 import { userRsvpStatus, rsvpVisual } from '../utils/rsvp'
@@ -56,7 +58,7 @@ function packDayEvents(
   const nextDayStart = dayStart.plus({ days: 1 })
 
   const timed = events
-    .filter((e) => !e.allDay)
+    .filter((e) => !isBannerLike(e))
     .map((e) => {
       const s = eventStart(e)
       const en = eventEnd(e)
@@ -125,18 +127,16 @@ function packDayEvents(
 }
 
 /**
- * Collect all-day events that intersect the given day.
- * iCal DTEND for all-day events is exclusive.
+ * Collect banner-like events (true all-day + ≥24h timed) intersecting the day.
  */
 function collectAllDayEvents(events: CalendarEvent[], day: DateTime): CalendarEvent[] {
   const dayStart = day.startOf('day')
   const dayEndExcl = dayStart.plus({ days: 1 })
   return events.filter((e) => {
-    if (!e.allDay) return false
-    const s = DateTime.fromISO(e.start).startOf('day')
-    const endExcl = DateTime.fromISO(e.end).startOf('day')
-    if (!s.isValid || !endExcl.isValid) return false
-    return endExcl > dayStart && s < dayEndExcl
+    if (!isBannerLike(e)) return false
+    const span = bannerSpan(e)
+    if (!span) return false
+    return span.endDayExcl > dayStart && span.startDay < dayEndExcl
   })
 }
 

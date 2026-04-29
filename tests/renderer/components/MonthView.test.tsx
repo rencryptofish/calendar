@@ -239,6 +239,26 @@ describe('MonthView', () => {
     expect(screen.queryByTitle('Bad')).toBeNull()
   })
 
+  it('renders 24h timed events with all-day chip styling', () => {
+    const longTimed: CalendarEvent = {
+      uid: 'long',
+      summary: 'Reunions',
+      // Midnight EDT Apr 22 → midnight EDT Apr 23
+      start: '2026-04-22T04:00:00.000Z',
+      end: '2026-04-23T04:00:00.000Z',
+      allDay: false
+    }
+    const { container } = render(
+      <MonthView
+        anchor={DateTime.fromISO('2026-04-22T12:00:00')}
+        events={[longTimed]}
+        onSelectDate={() => {}}
+      />
+    )
+    expect(container.querySelector('[class*="allDayChip"]')).toBeInTheDocument()
+    expect(container.querySelector('[class*="timedChip"]')).toBeNull()
+  })
+
   it('renders fallback "(No title)" for empty summaries', () => {
     render(
       <MonthView

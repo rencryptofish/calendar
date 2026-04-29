@@ -98,6 +98,49 @@ export function eventEnd(e: { end: string; allDay: boolean }): DateTime {
   return DateTime.fromISO(e.end).setZone(DateTime.local().zoneName)
 }
 
+type BannerEvent = { start: string; end: string; allDay: boolean }
+
+/**
+ * Banner-like events render in the all-day row of week/day views as chips
+ * spanning the days they touch, instead of as time-grid blocks. This covers
+ * true all-day events (DTSTART;VALUE=DATE) plus any timed event whose
+ * duration is ≥ 24 hours — matching Google Calendar's multi-day banner
+ * behavior. Short cross-midnight events stay in the time grid.
+ */
+export function isBannerLike(e: BannerEvent): boolean {
+  if (e.allDay) return true
+  const s = eventStart(e)
+  const en = eventEnd(e)
+  if (!s.isValid || !en.isValid) return false
+  return en.diff(s, 'hours').hours >= 24
+}
+
+export interface BannerSpan {
+  startDay: DateTime
+  endDayExcl: DateTime
+}
+
+/**
+ * Span of days a banner-like event covers, in viewer-local time.
+ * For timed events that end exactly at a day boundary the end day is excluded
+ * (so a 24h midnight-to-midnight event covers exactly one column).
+ */
+export function bannerSpan(e: BannerEvent): BannerSpan | null {
+  const s = eventStart(e)
+  const en = eventEnd(e)
+  if (!s.isValid || !en.isValid) return null
+  const startDay = s.startOf('day')
+  if (e.allDay) {
+    return { startDay, endDayExcl: en.startOf('day') }
+  }
+  const endFloor = en.startOf('day')
+  const onBoundary = en.toMillis() === endFloor.toMillis()
+  return {
+    startDay,
+    endDayExcl: onBoundary ? endFloor : endFloor.plus({ days: 1 })
+  }
+}
+
 /** Weekday single-letter headers: S M T W T F S. */
 export const WEEKDAY_LETTERS_SUN = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 export const WEEKDAY_LETTERS_MON = ['M', 'T', 'W', 'T', 'F', 'S', 'S']

@@ -6,7 +6,9 @@ import {
   eventStart,
   eventEnd,
   minutesSinceMidnight,
-  isSameDay
+  isSameDay,
+  isBannerLike,
+  bannerSpan
 } from '../utils/dates'
 import { eventStyleVars } from '../utils/colors'
 import { userRsvpStatus, rsvpVisual } from '../utils/rsvp'
@@ -78,7 +80,7 @@ function packDayEvents(
   const nextDayStart = dayStart.plus({ days: 1 })
 
   const timed = events
-    .filter((e) => !e.allDay)
+    .filter((e) => !isBannerLike(e))
     .map((e) => {
       const s = eventStart(e)
       const en = eventEnd(e)
@@ -153,9 +155,8 @@ function packDayEvents(
 }
 
 /**
- * Build all-day segments for the visible week. Per event, clip to the visible
- * range and produce one segment with a startCol + span.
- * Note: iCal DTEND is EXCLUSIVE for all-day events.
+ * Build banner segments for the visible week. Includes true all-day events
+ * and any timed event ≥ 24h, clipped to the visible range.
  */
 function buildAllDaySegments(
   events: CalendarEvent[],
@@ -168,10 +169,10 @@ function buildAllDaySegments(
   const lastDayExclusive = lastDay.plus({ days: 1 })
 
   for (const e of events) {
-    if (!e.allDay) continue
-    const s = DateTime.fromISO(e.start).startOf('day')
-    const endExclusive = DateTime.fromISO(e.end).startOf('day')
-    if (!s.isValid || !endExclusive.isValid) continue
+    if (!isBannerLike(e)) continue
+    const span = bannerSpan(e)
+    if (!span) continue
+    const { startDay: s, endDayExcl: endExclusive } = span
     if (endExclusive <= firstDay) continue
     if (s >= lastDayExclusive) continue
 
@@ -187,8 +188,8 @@ function buildAllDaySegments(
     const endMs = clippedEndExcl.toMillis()
     let endColExcl = dayStartMs.findIndex((ms) => ms >= endMs)
     if (endColExcl === -1) endColExcl = days.length
-    const span = Math.max(1, endColExcl - startCol)
-    segments.push({ event: e, startCol, span })
+    const colSpan = Math.max(1, endColExcl - startCol)
+    segments.push({ event: e, startCol, span: colSpan })
   }
 
   // Stack into rows: each row holds non-overlapping segments.

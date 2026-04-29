@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DateTime, Settings } from 'luxon'
 import {
+  bannerSpan,
   endOfWeek,
   eventEnd,
   eventStart,
   formatTimeOfDay,
   formatTitle,
+  isBannerLike,
   isSameDay,
   minutesSinceMidnight,
   monthGridDays,
@@ -209,6 +211,102 @@ describe('dates utils', () => {
     it('weekdayLetters returns the right array for each start', () => {
       expect(weekdayLetters(0)).toBe(WEEKDAY_LETTERS_SUN)
       expect(weekdayLetters(1)).toBe(WEEKDAY_LETTERS_MON)
+    })
+  })
+
+  describe('isBannerLike', () => {
+    it('returns true for true all-day events', () => {
+      expect(
+        isBannerLike({ start: '2026-04-22', end: '2026-04-23', allDay: true })
+      ).toBe(true)
+    })
+
+    it('returns true for a 24h timed event', () => {
+      // Midnight EDT Apr 22 → midnight EDT Apr 23
+      expect(
+        isBannerLike({
+          start: '2026-04-22T04:00:00.000Z',
+          end: '2026-04-23T04:00:00.000Z',
+          allDay: false
+        })
+      ).toBe(true)
+    })
+
+    it('returns true for multi-day timed events', () => {
+      expect(
+        isBannerLike({
+          start: '2026-04-22T04:00:00.000Z',
+          end: '2026-04-25T04:00:00.000Z',
+          allDay: false
+        })
+      ).toBe(true)
+    })
+
+    it('returns false for events shorter than 24 hours', () => {
+      expect(
+        isBannerLike({
+          start: '2026-04-22T04:00:00.000Z',
+          end: '2026-04-23T03:59:00.000Z',
+          allDay: false
+        })
+      ).toBe(false)
+    })
+
+    it('returns false for short cross-midnight events', () => {
+      // 11 PM Apr 21 EDT → 1 AM Apr 22 EDT (2 hours)
+      expect(
+        isBannerLike({
+          start: '2026-04-22T03:00:00.000Z',
+          end: '2026-04-22T05:00:00.000Z',
+          allDay: false
+        })
+      ).toBe(false)
+    })
+
+    it('returns false for invalid inputs', () => {
+      expect(
+        isBannerLike({ start: 'not-a-date', end: 'also-not', allDay: false })
+      ).toBe(false)
+    })
+  })
+
+  describe('bannerSpan', () => {
+    it('returns iCal-exclusive span for all-day events', () => {
+      const span = bannerSpan({
+        start: '2026-04-22',
+        end: '2026-04-25',
+        allDay: true
+      })
+      expect(span?.startDay.toISODate()).toBe('2026-04-22')
+      expect(span?.endDayExcl.toISODate()).toBe('2026-04-25')
+    })
+
+    it('covers exactly one column for a 24h midnight-to-midnight timed event', () => {
+      // EDT viewer: midnight Apr 22 → midnight Apr 23
+      const span = bannerSpan({
+        start: '2026-04-22T04:00:00.000Z',
+        end: '2026-04-23T04:00:00.000Z',
+        allDay: false
+      })
+      expect(span?.startDay.toISODate()).toBe('2026-04-22')
+      expect(span?.endDayExcl.toISODate()).toBe('2026-04-23')
+    })
+
+    it('covers two columns for a 24h timed event ending mid-day', () => {
+      // 4 PM EDT Apr 22 → 4 PM EDT Apr 23
+      const span = bannerSpan({
+        start: '2026-04-22T20:00:00.000Z',
+        end: '2026-04-23T20:00:00.000Z',
+        allDay: false
+      })
+      expect(span?.startDay.toISODate()).toBe('2026-04-22')
+      expect(span?.endDayExcl.toISODate()).toBe('2026-04-24')
+    })
+
+    it('returns null for invalid input', () => {
+      expect(
+        bannerSpan({ start: 'not-a-date', end: 'also-not', allDay: false })
+      ).toBe(null)
     })
   })
 

@@ -71,6 +71,36 @@ describe('WeekView', () => {
     expect(screen.getAllByTitle(/Cross-week trip/).length).toBeGreaterThan(0)
   })
 
+  it('renders a 24h timed event as a banner chip, not in the time grid', () => {
+    const longTimed: CalendarEvent = {
+      uid: 'long',
+      summary: 'Reunions',
+      // Midnight EDT Apr 24 → midnight EDT Apr 25
+      start: '2026-04-24T04:00:00.000Z',
+      end: '2026-04-25T04:00:00.000Z',
+      allDay: false
+    }
+    const { container } = render(<WeekView anchor={anchor} events={[longTimed]} />)
+    const chip = container.querySelector('[class*="allDayChip"][title*="Reunions"]')
+    expect(chip).not.toBeNull()
+    const card = container.querySelector('[class*="card"][title*="Reunions"]')
+    expect(card).toBeNull()
+  })
+
+  it('keeps short cross-midnight events in the time grid', () => {
+    const overnight: CalendarEvent = {
+      uid: 'short',
+      summary: 'NightOwl',
+      // 11 PM Apr 21 EDT → 1 AM Apr 22 EDT (2 hours)
+      start: '2026-04-22T03:00:00.000Z',
+      end: '2026-04-22T05:00:00.000Z',
+      allDay: false
+    }
+    const { container } = render(<WeekView anchor={anchor} events={[overnight]} />)
+    expect(container.querySelector('[class*="allDayChip"][title*="NightOwl"]')).toBeNull()
+    expect(container.querySelector('[class*="card"][title*="NightOwl"]')).not.toBeNull()
+  })
+
   it('clicking an event chip calls onEventClick (timed)', async () => {
     const user = userEvent.setup()
     const onEventClick = vi.fn()

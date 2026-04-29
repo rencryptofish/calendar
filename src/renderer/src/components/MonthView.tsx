@@ -7,6 +7,7 @@ import {
   eventEnd,
   isSameDay,
   formatTimeOfDay,
+  isBannerLike,
   WEEKDAY_SHORT_SUN
 } from '../utils/dates'
 import { dotColor } from '../utils/colors'
@@ -50,9 +51,11 @@ function eventsForDay(events: CalendarEvent[], day: DateTime): CalendarEvent[] {
     return en > dayStart && s < nextDay
   })
   return filtered.sort((a, b) => {
-    if (a.allDay && !b.allDay) return -1
-    if (!a.allDay && b.allDay) return 1
-    if (a.allDay && b.allDay) return (a.summary || '').localeCompare(b.summary || '')
+    const aBanner = isBannerLike(a)
+    const bBanner = isBannerLike(b)
+    if (aBanner && !bBanner) return -1
+    if (!aBanner && bBanner) return 1
+    if (aBanner && bBanner) return (a.summary || '').localeCompare(b.summary || '')
     return eventStart(a).toMillis() - eventStart(b).toMillis()
   })
 }
@@ -142,7 +145,7 @@ export function MonthView(props: MonthViewProps): JSX.Element {
                   const visual: RsvpVisual = rsvpVisual(
                     userRsvpStatus(evt, getPrefsSnapshot().userEmail)
                   )
-                  if (evt.allDay) {
+                  if (isBannerLike(evt)) {
                     const rsvpCls =
                       visual === 'declined'
                         ? styles.allDayRsvpDeclined
