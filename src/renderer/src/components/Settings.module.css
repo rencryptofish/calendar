@@ -299,6 +299,24 @@
   line-height: 1.4;
 }
 
+.emailHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--accent-muted);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--accent);
+}
+
+.emailHintIcon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
 /* ---- Calendar source ---- */
 .sourceBlock {
   display: flex;

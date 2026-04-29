@@ -270,6 +270,30 @@ export function Settings(props: SettingsProps): JSX.Element {
           <section className={styles.section}>
             <h2 className={styles.sectionHeading}>You</h2>
 
+            {prefs.userEmail === null && (
+              <div className={styles.emailHint} role="note">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className={styles.emailHintIcon}
+                >
+                  <circle cx="8" cy="8" r="6.5" />
+                  <path d="M8 7.25v3.75" />
+                  <circle cx="8" cy="5.25" r="0.6" fill="currentColor" />
+                </svg>
+                <span>
+                  Add your email to highlight your RSVP status (going, maybe, declined) on event invitations.
+                </span>
+              </div>
+            )}
+
             <div className={styles.fieldBlock}>
               <label htmlFor="settings-email" className={styles.fieldLabel}>
                 Email
@@ -285,7 +309,7 @@ export function Settings(props: SettingsProps): JSX.Element {
                 spellCheck={false}
               />
               <span className={styles.fieldHelp}>
-                Used to highlight your RSVP status on event invitations.
+                Matched against attendee email in your calendar feed.
               </span>
             </div>
           </section>
