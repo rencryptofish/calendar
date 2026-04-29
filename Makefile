@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev build run typecheck clean
+.PHONY: help install dev build run install-app typecheck clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -17,6 +17,11 @@ build: ## Build and package a signed Calendar.app into release/mac-arm64/
 
 run: ## Open the packaged app (requires `make build` first)
 	open release/mac-arm64/Calendar.app
+
+install-app: build ## Build and install Calendar.app into /Applications (replaces existing)
+	rm -rf /Applications/Calendar.app
+	cp -R release/mac-arm64/Calendar.app /Applications/Calendar.app
+	@echo "Installed Calendar.app to /Applications"
 
 typecheck: ## Type-check main, preload, and renderer
 	npm run typecheck
