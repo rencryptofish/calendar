@@ -14,7 +14,7 @@ import { userRsvpStatus, rsvpVisual } from '../utils/rsvp'
 import { getPrefsSnapshot } from '../utils/prefsSnapshot'
 import { EventCard } from './EventCard'
 import { TimeGutter } from './TimeGutter'
-import { NowIndicator } from './NowIndicator'
+import { NowIndicator, useNow } from './NowIndicator'
 import styles from './DayView.module.css'
 
 export interface DayViewProps {
@@ -148,7 +148,7 @@ export function DayView(props: DayViewProps): JSX.Element {
     onEventClick
   } = props
 
-  const today = useMemo(() => DateTime.local(), [])
+  const today = useNow()
   const isToday = isSameDay(anchor, today)
 
   const allDayEvents = useMemo(() => collectAllDayEvents(events, anchor), [events, anchor])

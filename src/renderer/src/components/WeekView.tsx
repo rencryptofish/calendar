@@ -14,7 +14,7 @@ import { eventStyleVars } from '../utils/colors'
 import { userRsvpStatus, rsvpVisual } from '../utils/rsvp'
 import { getPrefsSnapshot } from '../utils/prefsSnapshot'
 import { TimeGutter } from './TimeGutter'
-import { NowIndicator } from './NowIndicator'
+import { NowIndicator, useNow } from './NowIndicator'
 import { EventCard } from './EventCard'
 import styles from './WeekView.module.css'
 
@@ -228,7 +228,7 @@ export function WeekView(props: WeekViewProps): JSX.Element {
     [anchor, daysInWeek, weekStartsOn]
   )
 
-  const today = useMemo(() => DateTime.local(), [])
+  const today = useNow()
   const todayColIdx = useMemo(() => days.findIndex((d) => isSameDay(d, today)), [days, today])
 
   const allDayRows = useMemo(() => buildAllDaySegments(events, days), [events, days])
