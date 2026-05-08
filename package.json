@@ -82,7 +82,7 @@
     "@types/node": "^20.12.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-v8": "^4.1.5",
     "better-sqlite3-test": "npm:better-sqlite3@12.9.0",
     "electron": "39.8.10",
