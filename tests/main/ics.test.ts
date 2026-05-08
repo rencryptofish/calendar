@@ -279,7 +279,7 @@ describe('ics', () => {
     await expect(ics.forceRefresh()).resolves.toBeUndefined()
   })
 
-  it('keeps stale data when a subsequent fetch errors out', async () => {
+  it('reports refresh failure while keeping stale cached data', async () => {
     const { ics, storage, db } = await freshModules()
     await storage.saveConfig({ icsUrl: ICS_URL })
     mockFetchOnce(SIMPLE_TIMED, { headers: { etag: 'W/"v1"' } })
@@ -290,11 +290,17 @@ describe('ics', () => {
     expect(first).toHaveLength(1)
 
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('network down'))
-    await ics.forceRefresh()
+    await expect(ics.forceRefresh()).rejects.toThrow(/network down/)
     // Cached data still queryable from DB
     const cid = db.calendarIdForUrl(ICS_URL)
     const meta = db.getCalendarMeta(cid)!
     expect(meta.fetchedAt).toBeTruthy()
+    expect(db.getEventsInRange(cid, {
+      startIso: '2026-04-01T00:00:00.000Z',
+      endIso: '2026-05-01T00:00:00.000Z',
+      startDate: '2026-04-01',
+      endDate: '2026-05-01'
+    })).toHaveLength(1)
   })
 
   it('throws when a non-OK HTTP response with no cached data', async () => {
@@ -338,7 +344,7 @@ describe('ics', () => {
     await expect(ics.forceRefresh()).rejects.toThrow(/too large/)
   })
 
-  it('keeps stale data when a subsequent feed is oversized', async () => {
+  it('reports oversized refresh while keeping stale cached data', async () => {
     const { ics, storage, db } = await freshModules()
     await storage.saveConfig({ icsUrl: ICS_URL })
     mockFetchOnce(SIMPLE_TIMED)
@@ -351,7 +357,7 @@ describe('ics', () => {
       })
     )
 
-    await expect(ics.forceRefresh()).resolves.toBeUndefined()
+    await expect(ics.forceRefresh()).rejects.toThrow(/too large/)
     const cid = db.calendarIdForUrl(ICS_URL)
     expect(db.getEventsInRange(cid, {
       startIso: '2026-04-01T00:00:00.000Z',
@@ -359,6 +365,26 @@ describe('ics', () => {
       startDate: '2026-04-01',
       endDate: '2026-05-01'
     })).toHaveLength(1)
+  })
+
+  it('emits onCalendarSyncError when background refresh fails with cached data', async () => {
+    vi.useFakeTimers()
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    const syncError = vi.fn()
+    ics.onCalendarSyncError(syncError)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(SIMPLE_TIMED, { status: 200 }))
+      .mockRejectedValueOnce(new Error('offline'))
+
+    await ics.getEventsForRange({
+      rangeStart: '2026-04-01T00:00:00.000Z',
+      rangeEnd: '2026-05-01T00:00:00.000Z'
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    await vi.waitFor(() => expect(syncError).toHaveBeenCalledWith(expect.stringMatching(/offline/)))
   })
 
   it('times out hung fetches and clears the in-flight fetch slot', async () => {
@@ -494,22 +520,21 @@ describe('ics', () => {
     expect(calls).toBe(2)
   })
 
-  it('stores conditional headers from a previous fetch on next request', async () => {
+  it('forceRefresh bypasses stored validators on the next request', async () => {
     const { ics, storage } = await freshModules()
     await storage.saveConfig({ icsUrl: ICS_URL })
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       const headers = new Headers((init?.headers as Record<string, string>) ?? {})
-      // First call should have no validators; second call should have If-None-Match.
       if (fetchSpy.mock.calls.length === 1) {
         return new Response(SIMPLE_TIMED, {
           status: 200,
           headers: { etag: 'W/"v1"', 'last-modified': 'Mon, 27 Apr 2026 12:00:00 GMT' }
         })
       }
-      expect(headers.get('If-None-Match')).toBe('W/"v1"')
-      expect(headers.get('If-Modified-Since')).toBe('Mon, 27 Apr 2026 12:00:00 GMT')
-      return new Response(null, { status: 304 })
+      expect(headers.get('If-None-Match')).toBeNull()
+      expect(headers.get('If-Modified-Since')).toBeNull()
+      return new Response(SIMPLE_TIMED, { status: 200 })
     })
 
     await ics.getEventsForRange({

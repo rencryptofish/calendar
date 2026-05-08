@@ -17,6 +17,7 @@ interface Bridges {
     clearConfig: () => Promise<unknown>
     refresh: () => Promise<unknown>
     onUpdate: (cb: () => void) => () => void
+    onSyncError: (cb: (message: string) => void) => () => void
   }
   notifications: {
     onUpdate: (cb: (l: unknown) => void) => () => void
@@ -82,6 +83,20 @@ describe('preload bridge', () => {
     cb.mockClear()
     off()
     electronMock.ipcRenderer.fire('calendar:updated')
+    expect(cb).not.toHaveBeenCalled()
+  })
+
+  it('calendar.onSyncError registers and unregisters listeners', async () => {
+    await freshModule()
+    const bridges = electronMock.contextBridge.exposed as Map<string, Bridges['calendar']>
+    const cal = bridges.get('calendar')!
+    const cb = vi.fn()
+    const off = cal.onSyncError(cb)
+    electronMock.ipcRenderer.fire('calendar:syncError', null, 'offline')
+    expect(cb).toHaveBeenCalledWith('offline')
+    cb.mockClear()
+    off()
+    electronMock.ipcRenderer.fire('calendar:syncError', null, 'still offline')
     expect(cb).not.toHaveBeenCalled()
   })
 

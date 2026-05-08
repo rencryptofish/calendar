@@ -76,7 +76,9 @@ const inFlightFetches = new Map<string, Promise<void>>()
 // ---------------------------------------------------------------------------
 
 type UpdateListener = () => void
+type SyncErrorListener = (message: string) => void
 const updateListeners = new Set<UpdateListener>()
+const syncErrorListeners = new Set<SyncErrorListener>()
 
 export function onCalendarUpdated(cb: UpdateListener): () => void {
   updateListeners.add(cb)
@@ -85,10 +87,27 @@ export function onCalendarUpdated(cb: UpdateListener): () => void {
   }
 }
 
+export function onCalendarSyncError(cb: SyncErrorListener): () => void {
+  syncErrorListeners.add(cb)
+  return () => {
+    syncErrorListeners.delete(cb)
+  }
+}
+
 function emitUpdated(): void {
   for (const cb of updateListeners) {
     try {
       cb()
+    } catch {
+      /* never let a misbehaving listener kill the loop */
+    }
+  }
+}
+
+function emitSyncError(message: string): void {
+  for (const cb of syncErrorListeners) {
+    try {
+      cb(message)
     } catch {
       /* never let a misbehaving listener kill the loop */
     }
@@ -179,12 +198,18 @@ async function doFetchAndStore(
     )
   } catch (err) {
     clearTimeout(timeout)
-    // Network down — DB holds last successful fetch; leave it in place.
-    if (meta?.fetchedAt) return
     if (controller.signal.aborted) {
+      if (meta?.fetchedAt) {
+        throw new Error(`ICS fetch timed out after ${FETCH_TIMEOUT_MS}ms; showing cached events.`)
+      }
       throw new Error(`ICS fetch timed out after ${FETCH_TIMEOUT_MS}ms`)
     }
     const msg = err instanceof Error ? err.message : String(err)
+    // Network down — DB holds last successful fetch; leave it in place, but
+    // still report that the latest sync did not land.
+    if (meta?.fetchedAt) {
+      throw new Error(`ICS fetch failed; showing cached events: ${msg}`)
+    }
     throw new Error(`ICS fetch failed and no cached data available: ${msg}`)
   }
 
@@ -204,7 +229,9 @@ async function doFetchAndStore(
 
   if (!res.ok) {
     clearTimeout(timeout)
-    if (meta?.fetchedAt) return // keep stale data
+    if (meta?.fetchedAt) {
+      throw new Error(`ICS fetch failed: HTTP ${res.status} ${res.statusText}; showing cached events.`)
+    }
     throw new Error(`ICS fetch failed: HTTP ${res.status} ${res.statusText}`)
   }
 
@@ -218,7 +245,10 @@ async function doFetchAndStore(
     text = await readLimitedText(res, controller.signal)
     events = expand(text, expandStart.toISO()!, expandEnd.toISO()!, color)
   } catch (err) {
-    if (meta?.fetchedAt) return
+    if (meta?.fetchedAt) {
+      const msg = err instanceof Error ? err.message : String(err)
+      throw new Error(`ICS feed refresh failed; showing cached events: ${msg}`)
+    }
     throw err
   } finally {
     clearTimeout(timeout)
@@ -238,8 +268,8 @@ async function doFetchAndStore(
 function ensureBackgroundRefresh(): void {
   if (refreshTimer) return
   refreshTimer = setInterval(() => {
-    refreshConfiguredCalendar().catch(() => {
-      /* swallow — next query will surface errors if persistent */
+    refreshConfiguredCalendar().catch((err) => {
+      emitSyncError(errorMessage(err))
     })
   }, REFRESH_MS)
   const t = refreshTimer as unknown as { unref?: () => void }
@@ -251,6 +281,10 @@ async function refreshConfiguredCalendar(): Promise<void> {
   if (!cfg) return
   const calendarId = ensureCalendarRow(cfg)
   await fetchAndStore(cfg.icsUrl, calendarId, cfg.color)
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
 }
 
 async function readLimitedText(res: Response, signal: AbortSignal): Promise<string> {
