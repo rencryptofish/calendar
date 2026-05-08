@@ -23,6 +23,12 @@ const api = {
     const listener = (): void => cb()
     ipcRenderer.on('calendar:updated', listener)
     return () => ipcRenderer.removeListener('calendar:updated', listener)
+  },
+  /** Subscribe to background sync failures while cached events remain available. */
+  onSyncError: (cb: (message: string) => void): (() => void) => {
+    const listener = (_e: unknown, message: string): void => cb(message)
+    ipcRenderer.on('calendar:syncError', listener)
+    return () => ipcRenderer.removeListener('calendar:syncError', listener)
   }
 }
 

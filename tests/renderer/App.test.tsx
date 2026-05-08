@@ -13,6 +13,7 @@ interface CalendarBridge {
   clearConfig: () => Promise<void>
   refresh: () => Promise<void>
   onUpdate: (cb: () => void) => () => void
+  onSyncError: (cb: (message: string) => void) => () => void
 }
 
 interface PreferencesBridge {
@@ -40,6 +41,7 @@ function makePreferencesBridge(initial: Preferences = { ...DEFAULT_PREFERENCES }
 function makeBridge(initialConfig: CalendarConfig | null = null): {
   bridge: CalendarBridge
   emitUpdate: () => void
+  emitSyncError: (message: string) => void
   setEvents: (e: CalendarEvent[]) => void
   setConfig: (cfg: CalendarConfig | null) => void
   refreshSpy: ReturnType<typeof vi.fn>
@@ -48,6 +50,7 @@ function makeBridge(initialConfig: CalendarConfig | null = null): {
   let cfg: CalendarConfig | null = initialConfig
   let events: CalendarEvent[] = []
   const updateListeners = new Set<() => void>()
+  const syncErrorListeners = new Set<(message: string) => void>()
   const refreshSpy = vi.fn().mockResolvedValue(undefined)
   const setConfigSpy = vi.fn().mockImplementation(async (c: CalendarConfig) => {
     cfg = c
@@ -61,11 +64,16 @@ function makeBridge(initialConfig: CalendarConfig | null = null): {
     onUpdate: (cb: () => void) => {
       updateListeners.add(cb)
       return () => { updateListeners.delete(cb) }
+    },
+    onSyncError: (cb: (message: string) => void) => {
+      syncErrorListeners.add(cb)
+      return () => { syncErrorListeners.delete(cb) }
     }
   }
   return {
     bridge,
     emitUpdate: () => { for (const cb of updateListeners) cb() },
+    emitSyncError: (message: string) => { for (const cb of syncErrorListeners) cb(message) },
     setEvents: (e: CalendarEvent[]) => { events = e },
     setConfig: (c: CalendarConfig | null) => { cfg = c },
     refreshSpy,
@@ -217,8 +225,21 @@ describe('App', () => {
     render(<App />)
     await screen.findByRole('button', { name: 'Today' })
     await user.keyboard('r')
-    expect(await screen.findByText(/Couldn't load events/)).toBeInTheDocument()
+    expect(await screen.findByText(/Couldn't sync calendar/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Retry/ }))
+  })
+
+  it('shows sync error banner when a background sync reports failure', async () => {
+    const cfg: CalendarConfig = { icsUrl: 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics' }
+    const { bridge, emitSyncError } = makeBridge(cfg)
+    ;(window as unknown as { calendar: CalendarBridge; preferences: PreferencesBridge }).calendar = bridge
+    ;(window as unknown as { preferences: PreferencesBridge }).preferences = makePreferencesBridge().bridge
+    render(<App />)
+    await screen.findByRole('button', { name: 'Today' })
+
+    act(() => emitSyncError('offline; showing cached events.'))
+
+    expect(await screen.findByText(/Couldn't sync calendar: offline/)).toBeInTheDocument()
   })
 
   it('toggles calendar visibility via the eye button', async () => {

@@ -18,9 +18,17 @@ import styles from './App.module.css'
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
 type ConfigState = 'loading' | 'missing' | CalendarConfig
+type ErrorBannerState = {
+  title: string
+  message: string
+}
 
 function isConfig(s: ConfigState): s is CalendarConfig {
   return typeof s === 'object' && s !== null
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
 }
 
 export function App(): JSX.Element {
@@ -32,7 +40,7 @@ export function App(): JSX.Element {
   const [refreshing, setRefreshing] = useState(false)
   const [lastSyncAt, setLastSyncAt] = useState<Date | undefined>()
   const [calendarVisible, setCalendarVisible] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ErrorBannerState | null>(null)
   const [editingConfig, setEditingConfig] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
@@ -110,7 +118,7 @@ export function App(): JSX.Element {
       setLastSyncAt(new Date())
     } catch (e) {
       if (seq !== fetchSeqRef.current) return
-      setError(e instanceof Error ? e.message : String(e))
+      setError({ title: "Couldn't load events", message: errorMessage(e) })
     }
   }, [configState, anchor, view, daysInWeek])
 
@@ -124,7 +132,7 @@ export function App(): JSX.Element {
     setRefreshing(true)
     setError(null)
     void window.calendar.refresh().catch(e => {
-      setError(e instanceof Error ? e.message : String(e))
+      setError({ title: "Couldn't sync calendar", message: errorMessage(e) })
       setRefreshing(false)
     })
   }, [configState])
@@ -155,6 +163,13 @@ export function App(): JSX.Element {
       setRefreshing(false)
     })
   }, [fetchEvents])
+
+  useEffect(() => {
+    return window.calendar.onSyncError((message) => {
+      setError({ title: "Couldn't sync calendar", message })
+      setRefreshing(false)
+    })
+  }, [])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
@@ -275,7 +290,7 @@ export function App(): JSX.Element {
         />
         {error && (
           <div className={styles.errorBanner}>
-            <span>Couldn't load events: {error}</span>
+            <span>{error.title}: {error.message}</span>
             <button className="no-drag" onClick={triggerRefresh}>
               Retry
             </button>

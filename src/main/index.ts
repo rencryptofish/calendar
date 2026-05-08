@@ -5,7 +5,7 @@ import { closeDatabase } from './db'
 import { setupTray, destroyTray } from './tray'
 import { setupDockIcon, teardownDockIcon, reapplyDockIcon } from './dock'
 import { startNotificationLoop, stopNotificationLoop } from './notification'
-import { onCalendarUpdated, stopCalendarRefreshLoop } from './ics'
+import { onCalendarSyncError, onCalendarUpdated, stopCalendarRefreshLoop } from './ics'
 import { applyAutoLaunch, loadPreferences, onPreferencesChanged } from './preferences'
 
 let mainWindow: BrowserWindow | null = null
@@ -86,6 +86,12 @@ app.whenReady().then(async () => {
   onCalendarUpdated(() => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('calendar:updated')
+    }
+  })
+
+  onCalendarSyncError((message) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('calendar:syncError', message)
     }
   })
 
