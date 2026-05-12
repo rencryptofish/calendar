@@ -147,6 +147,18 @@ describe('stats utils', () => {
       })
       expect(classifyMeeting(e, 'ME@acme.com')).toBe('internal')
     })
+
+    it('ignores calendar system, group, and resource identities when classifying', () => {
+      const e = timed('noise', '2026-04-20T14:00:00.000Z', '2026-04-20T15:00:00.000Z', {
+        organizer: { email: 'calendar-invite@lu.ma' },
+        attendees: [
+          { email: 'me@acme.com' },
+          { email: 'team@group.calendar.google.com' },
+          { email: 'room@resource.calendar.google.com' }
+        ]
+      })
+      expect(classifyMeeting(e, 'me@acme.com')).toBe('self')
+    })
   })
 
   describe('dedupeEvents', () => {
@@ -251,7 +263,7 @@ describe('stats utils', () => {
 
       const stats = computeMeetingStats(events, start, end, 'me@x.com')
 
-      // Summary, charts, RSVP, collaborators all use meetings *with others*
+      // Summary, charts, RSVP, and collaborator counts all use meetings *with others*
       // — self-blocks (m3, mfocus) are excluded from these aggregates.
       expect(stats.summary.totalMeetings).toBe(2)
       expect(stats.summary.totalMinutes).toBe(60 + 30)
@@ -268,12 +280,8 @@ describe('stats utils', () => {
       // Busiest weekday is Monday: 4 Mondays in the range, 90m total → 22.5m avg.
       expect(stats.summary.busiestDayAvgMinutes).toBeCloseTo(22.5, 5)
 
-      // Top collaborator should be Alice (more total minutes than Bob).
-      const top = stats.topCollaborators[0]
-      expect(top?.email).toBe('alice@x.com')
-      expect(top?.name).toBe('Alice A')
-      expect(top?.count).toBe(2)
-      expect(top?.minutes).toBe(90)
+      // Top collaborators only includes off-domain collaborators.
+      expect(stats.topCollaborators).toEqual([])
 
       // Hour bucketing: meeting m1 starts 09:00 NY local (= 13:00 UTC).
       const nineAm = stats.byHour.find((h) => h.hour === 9)
@@ -347,6 +355,54 @@ describe('stats utils', () => {
       expect(apr27.uniqueExternals).toBe(2) // alice + bob (case-insensitive)
       const apr20 = stats.byWeek.find((w) => w.weekStart === '2026-04-20')!
       expect(apr20.uniqueExternals).toBe(0)
+    })
+
+    it('lists only external collaborators in top collaborators', () => {
+      const now = DateTime.fromISO('2026-04-29T17:00:00', { zone: 'America/New_York' })
+      const { start, end } = rangeForPeriod('30d', now)
+      const events: CalendarEvent[] = [
+        timed('mixed1', '2026-04-27T13:00:00.000Z', '2026-04-27T14:00:00.000Z', {
+          attendees: [
+            { email: 'me@acme.com' },
+            { email: 'alice@acme.com', name: 'Alice Internal' },
+            { email: 'eve@vendor.com', name: 'Eve External' },
+            { email: 'calendar-invite@lu.ma' }
+          ]
+        }),
+        timed('mixed2', '2026-04-28T13:00:00.000Z', '2026-04-28T13:30:00.000Z', {
+          organizer: { email: 'host@partner.com', name: 'Host External' },
+          attendees: [
+            { email: 'me@acme.com' },
+            { email: 'alice@acme.com', name: 'Alice Internal' },
+            { email: 'EVE@vendor.com' },
+            { email: 'team@group.calendar.google.com' },
+            { email: 'room@resource.calendar.google.com' }
+          ]
+        }),
+        timed('ignored-only', '2026-04-29T13:00:00.000Z', '2026-04-29T13:30:00.000Z', {
+          attendees: [
+            { email: 'me@acme.com' },
+            { email: 'calendar-invite@lu.ma' },
+            { email: 'team@group.calendar.google.com' },
+            { email: 'room@resource.calendar.google.com' }
+          ]
+        })
+      ]
+      const stats = computeMeetingStats(events, start, end, 'me@acme.com')
+
+      expect(stats.summary.uniqueCollaborators).toBe(3)
+      const apr27 = stats.byWeek.find((w) => w.weekStart === '2026-04-27')!
+      expect(apr27.uniqueExternals).toBe(2)
+      expect(stats.byType.self).toEqual({ count: 1, minutes: 30 })
+      expect(stats.topCollaborators.map((c) => c.email)).toEqual([
+        'eve@vendor.com',
+        'host@partner.com'
+      ])
+      expect(stats.topCollaborators[0]).toMatchObject({
+        name: 'Eve External',
+        count: 2,
+        minutes: 90
+      })
     })
 
     it('reports 0 externals when the user email is unknown', () => {

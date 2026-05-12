@@ -606,9 +606,9 @@ function CollaboratorsSection({
   if (collaborators.length === 0) {
     return (
       <div className={styles.section}>
-        <h2 className={styles.sectionTitle}>Top collaborators</h2>
+        <h2 className={styles.sectionTitle}>Top external collaborators</h2>
         <div className={styles.sectionEmpty}>
-          No attendee info on these meetings.
+          No external attendee info on these meetings.
         </div>
       </div>
     )
@@ -616,9 +616,9 @@ function CollaboratorsSection({
   const max = collaborators[0]?.minutes ?? 1
   return (
     <div className={styles.section}>
-      <h2 className={styles.sectionTitle}>Top collaborators</h2>
+      <h2 className={styles.sectionTitle}>Top external collaborators</h2>
       <p className={styles.sectionDescription}>
-        People you spent the most time with in meetings.
+        Outside people you spent the most time with in meetings.
       </p>
       <ul className={styles.collabList}>
         {collaborators.map((c) => {

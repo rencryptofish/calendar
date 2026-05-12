@@ -33,10 +33,25 @@ export function isMeeting(event: CalendarEvent, userEmail: string | null): boole
 
 export type MeetingType = 'self' | 'internal' | 'external'
 
+const IGNORED_CALENDAR_EMAILS = new Set(['calendar-invite@lu.ma'])
+const IGNORED_CALENDAR_DOMAINS = new Set([
+  'group.calendar.google.com',
+  'resource.calendar.google.com'
+])
+
+function normalizeEmail(email: string | undefined | null): string {
+  return email?.trim().toLowerCase() ?? ''
+}
+
 function emailDomain(email: string | undefined | null): string {
   if (!email) return ''
   const at = email.indexOf('@')
   return at < 0 ? '' : email.slice(at + 1).toLowerCase()
+}
+
+function isIgnoredCalendarIdentity(email: string): boolean {
+  if (IGNORED_CALENDAR_EMAILS.has(email)) return true
+  return IGNORED_CALENDAR_DOMAINS.has(emailDomain(email))
 }
 
 /**
@@ -50,15 +65,14 @@ function emailDomain(email: string | undefined | null): string {
  * from external, so any event with other invitees falls back to 'external'.
  */
 export function classifyMeeting(event: CalendarEvent, userEmail: string | null): MeetingType {
-  const lowerSelf = userEmail?.trim().toLowerCase() ?? ''
+  const lowerSelf = normalizeEmail(userEmail)
   const userDomain = emailDomain(lowerSelf)
 
   const otherDomains = new Set<string>()
   let otherCount = 0
   const consider = (email: string | undefined | null): void => {
-    if (!email) return
-    const lower = email.toLowerCase()
-    if (lower === lowerSelf) return
+    const lower = normalizeEmail(email)
+    if (!lower || lower === lowerSelf || isIgnoredCalendarIdentity(lower)) return
     otherCount += 1
     const dom = emailDomain(lower)
     if (dom) otherDomains.add(dom)
@@ -175,6 +189,7 @@ export interface MeetingStats {
   byWeek: WeekBucket[]
   byDayOfWeek: DayBucket[]
   byHour: HourBucket[]
+  /** Top off-domain collaborators by minutes spent together. */
   topCollaborators: CollaboratorStat[]
   rsvp: RsvpBreakdown
   byType: TypeBreakdown
@@ -300,29 +315,27 @@ export function computeMeetingStats(
 
   // ---- collaborators
   const collabMap = new Map<string, CollaboratorStat>()
-  const lowerSelf = userEmail?.trim().toLowerCase() ?? ''
+  const externalCollabMap = new Map<string, CollaboratorStat>()
+  const lowerSelf = normalizeEmail(userEmail)
+  const userDomain = emailDomain(lowerSelf)
   for (const e of meetings) {
     const minutes = durationMinutes(e)
     const seen = new Set<string>()
     const consider = (a: EventAttendee | undefined): void => {
       if (!a?.email) return
-      const lower = a.email.toLowerCase()
-      if (!lower || lower === lowerSelf) return
+      const lower = normalizeEmail(a.email)
+      if (!lower || lower === lowerSelf || isIgnoredCalendarIdentity(lower)) return
       if (seen.has(lower)) return
       seen.add(lower)
-      const existing = collabMap.get(lower)
-      if (existing) {
-        existing.count += 1
-        existing.minutes += minutes
-        if (!existing.name && a.name) existing.name = a.name
-      } else {
-        collabMap.set(lower, { email: lower, name: a.name, count: 1, minutes })
+      addCollaborator(collabMap, lower, a.name, minutes)
+      if (isExternalCollaborator(lower, lowerSelf, userDomain)) {
+        addCollaborator(externalCollabMap, lower, a.name, minutes)
       }
     }
     consider(e.organizer)
     for (const a of e.attendees ?? []) consider(a)
   }
-  const topCollaborators = Array.from(collabMap.values())
+  const topCollaborators = Array.from(externalCollabMap.values())
     .sort((a, b) => b.minutes - a.minutes || b.count - a.count)
     .slice(0, 8)
   const uniqueCollaborators = collabMap.size
@@ -379,6 +392,28 @@ export function computeMeetingStats(
   }
 }
 
+function addCollaborator(
+  map: Map<string, CollaboratorStat>,
+  email: string,
+  name: string | undefined,
+  minutes: number
+): void {
+  const existing = map.get(email)
+  if (existing) {
+    existing.count += 1
+    existing.minutes += minutes
+    if (!existing.name && name) existing.name = name
+  } else {
+    map.set(email, { email, name, count: 1, minutes })
+  }
+}
+
+function isExternalCollaborator(email: string, lowerSelf: string, userDomain: string): boolean {
+  if (!userDomain || email === lowerSelf || isIgnoredCalendarIdentity(email)) return false
+  const dom = emailDomain(email)
+  return dom.length > 0 && dom !== userDomain
+}
+
 function groupByWeek(
   events: CalendarEvent[],
   rangeStart: DateTime,
@@ -404,7 +439,7 @@ function groupByWeek(
   }
   // Per-week sets of off-domain emails so we can count unique externals later.
   const externalSets: Set<string>[] = buckets.map(() => new Set<string>())
-  const lowerSelf = userEmail?.trim().toLowerCase() ?? ''
+  const lowerSelf = normalizeEmail(userEmail)
   const userDomain = emailDomain(lowerSelf)
 
   for (const e of events) {
@@ -421,9 +456,8 @@ function groupByWeek(
     if (userDomain) {
       const externals = externalSets[idx]!
       const considerExternal = (email: string | undefined | null): void => {
-        if (!email) return
-        const lower = email.toLowerCase()
-        if (lower === lowerSelf) return
+        const lower = normalizeEmail(email)
+        if (!lower || lower === lowerSelf || isIgnoredCalendarIdentity(lower)) return
         const dom = emailDomain(lower)
         if (dom && dom !== userDomain) externals.add(lower)
       }

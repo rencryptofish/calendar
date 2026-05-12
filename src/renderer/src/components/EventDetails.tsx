@@ -70,7 +70,7 @@ function DetailsView({
         {event.location && !isUrlOnly(event.location) && (
           <div className={styles.row}>
             <PinIcon />
-            <span className={styles.rowValue}>{event.location}</span>
+            <LocationValue location={event.location} />
           </div>
         )}
 
@@ -144,6 +144,39 @@ function hostnameOnly(url: string): string {
 function isUrlOnly(s: string): boolean {
   const trimmed = s.trim()
   return /^https?:\/\/\S+$/i.test(trimmed)
+}
+
+function LocationValue({ location }: { location: string }): JSX.Element {
+  const mapsUrl = googleMapsUrl(location)
+  if (!mapsUrl) return <span className={styles.rowValue}>{location}</span>
+
+  return (
+    <a
+      href={mapsUrl}
+      target="_blank"
+      rel="noreferrer noopener"
+      className={`${styles.rowValue} ${styles.locationLink}`}
+    >
+      {location}
+    </a>
+  )
+}
+
+function googleMapsUrl(location: string): string | null {
+  const normalized = location.trim().replace(/\s+/g, ' ')
+  if (!isAddressLikeLocation(normalized)) return null
+  const query = encodeURIComponent(normalized)
+  return `https://www.google.com/maps/search/?api=1&query=${query}`
+}
+
+function isAddressLikeLocation(location: string): boolean {
+  const streetAddress =
+    /\b\d{1,6}\s+[A-Za-z0-9.'# -]+?\b(?:ave|avenue|blvd|boulevard|broadway|cir|circle|ct|court|dr|drive|hwy|highway|ln|lane|loop|pkwy|parkway|pl|place|plaza|rd|road|sq|square|st|street|ter|terrace|trail|trl|way)\b/i
+  if (streetAddress.test(location)) return true
+
+  const fullAddressWithState =
+    /\b\d{1,6}\s+[^,\n]+,\s*[^,\n]+,\s*[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?\b/
+  return fullAddressWithState.test(location)
 }
 
 // ---------------------------------------------------------------------------

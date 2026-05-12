@@ -156,6 +156,15 @@
   word-break: break-word;
 }
 
+.locationLink {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.locationLink:hover {
+  text-decoration: underline;
+}
+
 /* ---- Join video call ---- */
 
 .joinButton {

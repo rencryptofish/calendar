@@ -6,13 +6,15 @@ vi.mock('electron', () => electronMock)
 async function freshModules(): Promise<{
   tray: typeof import('../../src/main/tray')
   storage: typeof import('../../src/main/storage')
+  preferences: typeof import('../../src/main/preferences')
   db: typeof import('../../src/main/db')
 }> {
   vi.resetModules()
   const tray = await import('../../src/main/tray')
   const storage = await import('../../src/main/storage')
+  const preferences = await import('../../src/main/preferences')
   const db = await import('../../src/main/db')
-  return { tray, storage, db }
+  return { tray, storage, preferences, db }
 }
 
 const ICS_URL = 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics'
@@ -124,6 +126,119 @@ describe('tray', () => {
     await tray.updateTrayNow()
     const t = electronMock.Tray.instances[0] as { getTitle(): string }
     expect(t.getTitle()).toContain('Live')
+  })
+
+  it('shows an upcoming external meeting over a current self block that contains it', async () => {
+    const { tray, storage, preferences, db } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    await preferences.savePreferences({ userEmail: 'me@acme.com' })
+
+    const selfStart = new Date(Date.now() - 10 * 60_000)
+    const selfEnd = new Date(Date.now() + 4 * 60 * 60_000)
+    const externalStart = new Date(Date.now() + 30 * 60_000)
+    const externalEnd = new Date(externalStart.getTime() + 30 * 60_000)
+    const cid = db.calendarIdForUrl(ICS_URL)
+    db.upsertCalendar(cid, null, null)
+    db.replaceEvents(cid, [
+      {
+        uid: 'focus',
+        summary: 'Focus block',
+        start: selfStart.toISOString(),
+        end: selfEnd.toISOString(),
+        allDay: false
+      },
+      {
+        uid: 'customer',
+        summary: 'Customer sync',
+        start: externalStart.toISOString(),
+        end: externalEnd.toISOString(),
+        allDay: false,
+        attendees: [{ email: 'me@acme.com' }, { email: 'client@example.com' }]
+      }
+    ])
+
+    tray.setupTray(() => null)
+    await tray.updateTrayNow()
+    const t = electronMock.Tray.instances[0] as { getTitle(): string }
+    expect(t.getTitle()).toContain('Customer sync')
+    expect(t.getTitle()).not.toContain('Focus block')
+  })
+
+  it('does not treat ignored calendar identities as external meetings in the tray title', async () => {
+    const { tray, storage, preferences, db } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    await preferences.savePreferences({ userEmail: 'me@acme.com' })
+
+    const selfStart = new Date(Date.now() - 10 * 60_000)
+    const selfEnd = new Date(Date.now() + 4 * 60 * 60_000)
+    const noisyStart = new Date(Date.now() + 30 * 60_000)
+    const noisyEnd = new Date(noisyStart.getTime() + 30 * 60_000)
+    const cid = db.calendarIdForUrl(ICS_URL)
+    db.upsertCalendar(cid, null, null)
+    db.replaceEvents(cid, [
+      {
+        uid: 'focus',
+        summary: 'Focus block',
+        start: selfStart.toISOString(),
+        end: selfEnd.toISOString(),
+        allDay: false
+      },
+      {
+        uid: 'resource',
+        summary: 'Room resource',
+        start: noisyStart.toISOString(),
+        end: noisyEnd.toISOString(),
+        allDay: false,
+        organizer: { email: 'calendar-invite@lu.ma' },
+        attendees: [
+          { email: 'me@acme.com' },
+          { email: 'team@group.calendar.google.com' },
+          { email: 'room@resource.calendar.google.com' }
+        ]
+      }
+    ])
+
+    tray.setupTray(() => null)
+    await tray.updateTrayNow()
+    const t = electronMock.Tray.instances[0] as { getTitle(): string }
+    expect(t.getTitle()).toContain('Focus block')
+    expect(t.getTitle()).not.toContain('Room resource')
+  })
+
+  it('shows an external meeting over an upcoming self block that contains it', async () => {
+    const { tray, storage, preferences, db } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    await preferences.savePreferences({ userEmail: 'me@acme.com' })
+
+    const selfStart = new Date(Date.now() + 10 * 60_000)
+    const selfEnd = new Date(Date.now() + 4 * 60 * 60_000)
+    const externalStart = new Date(Date.now() + 30 * 60_000)
+    const externalEnd = new Date(externalStart.getTime() + 30 * 60_000)
+    const cid = db.calendarIdForUrl(ICS_URL)
+    db.upsertCalendar(cid, null, null)
+    db.replaceEvents(cid, [
+      {
+        uid: 'focus-later',
+        summary: 'Later focus block',
+        start: selfStart.toISOString(),
+        end: selfEnd.toISOString(),
+        allDay: false
+      },
+      {
+        uid: 'partner',
+        summary: 'Partner call',
+        start: externalStart.toISOString(),
+        end: externalEnd.toISOString(),
+        allDay: false,
+        attendees: [{ email: 'me@acme.com' }, { email: 'partner@example.com' }]
+      }
+    ])
+
+    tray.setupTray(() => null)
+    await tray.updateTrayNow()
+    const t = electronMock.Tray.instances[0] as { getTitle(): string }
+    expect(t.getTitle()).toContain('Partner call')
+    expect(t.getTitle()).not.toContain('Later focus block')
   })
 
   it('renders day-prefix label for events further out (>60 min)', async () => {

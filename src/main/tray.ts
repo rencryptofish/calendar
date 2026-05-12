@@ -1,6 +1,7 @@
 import { Tray, Menu, nativeImage, BrowserWindow, app, type MenuItemConstructorOptions } from 'electron'
 import { DateTime } from 'luxon'
 import { loadConfig } from './storage'
+import { loadPreferences } from './preferences'
 import { calendarIdForUrl, getEventsInRange, openDatabase } from './db'
 import type { CalendarEvent } from '../shared/types'
 
@@ -70,10 +71,19 @@ interface UpcomingData {
   upcoming: CalendarEvent[]
 }
 
+type MeetingType = 'self' | 'internal' | 'external'
+
+const IGNORED_CALENDAR_EMAILS = new Set(['calendar-invite@lu.ma'])
+const IGNORED_CALENDAR_DOMAINS = new Set([
+  'group.calendar.google.com',
+  'resource.calendar.google.com'
+])
+
 async function collectUpcoming(): Promise<UpcomingData> {
   const now = DateTime.local()
   const cfg = await loadConfig()
   if (!cfg) return { now, current: null, next: null, upcoming: [] }
+  const prefs = await loadPreferences()
 
   openDatabase()
   const calendarId = calendarIdForUrl(cfg.icsUrl)
@@ -92,23 +102,123 @@ async function collectUpcoming(): Promise<UpcomingData> {
 
   const timed = rows.filter(e => !e.allDay)
 
-  const current =
-    timed.find(e => {
+  const active = timed
+    .filter(e => {
       const s = DateTime.fromISO(e.start)
       const en = DateTime.fromISO(e.end)
       return s <= now && en > now
-    }) ?? null
+    })
+    .sort(compareStart)
 
-  const next =
-    timed
-      .filter(e => DateTime.fromISO(e.start) > now)
-      .sort((a, b) => a.start.localeCompare(b.start))[0] ?? null
+  const future = timed
+    .filter(e => DateTime.fromISO(e.start) > now)
+    .sort(compareStart)
+
+  const { current, next } = selectTitleEvents(active, future, prefs.userEmail)
 
   const upcoming = timed
     .filter(e => DateTime.fromISO(e.end) > now)
-    .sort((a, b) => a.start.localeCompare(b.start))
+    .sort(compareStart)
 
   return { now, current, next, upcoming }
+}
+
+function selectTitleEvents(
+  active: CalendarEvent[],
+  future: CalendarEvent[],
+  userEmail: string | null
+): Pick<UpcomingData, 'current' | 'next'> {
+  const current = active.length > 0
+    ? [...active].sort((a, b) => comparePriorityThenStart(a, b, userEmail))[0]!
+    : null
+  if (!current) return { current: null, next: selectNextEvent(future, userEmail) }
+
+  const coveredFuture = findHigherPriorityCoveredEvent(current, future, userEmail)
+  if (coveredFuture) return { current: null, next: coveredFuture }
+  return { current, next: selectNextEvent(future, userEmail) }
+}
+
+function selectNextEvent(future: CalendarEvent[], userEmail: string | null): CalendarEvent | null {
+  const first = future[0]
+  if (!first) return null
+  return findHigherPriorityCoveredEvent(first, future.slice(1), userEmail) ?? first
+}
+
+function findHigherPriorityCoveredEvent(
+  anchor: CalendarEvent,
+  candidates: CalendarEvent[],
+  userEmail: string | null
+): CalendarEvent | null {
+  const anchorPriority = meetingPriority(anchor, userEmail)
+  if (anchorPriority === 0) return null
+
+  const anchorEnd = DateTime.fromISO(anchor.end)
+  return candidates
+    .filter(candidate => {
+      if (meetingPriority(candidate, userEmail) >= anchorPriority) return false
+      return DateTime.fromISO(candidate.start) < anchorEnd
+    })
+    .sort((a, b) => comparePriorityThenStart(a, b, userEmail))[0] ?? null
+}
+
+function compareStart(a: CalendarEvent, b: CalendarEvent): number {
+  const byStart = a.start.localeCompare(b.start)
+  if (byStart !== 0) return byStart
+  return a.end.localeCompare(b.end)
+}
+
+function comparePriorityThenStart(a: CalendarEvent, b: CalendarEvent, userEmail: string | null): number {
+  const byPriority = meetingPriority(a, userEmail) - meetingPriority(b, userEmail)
+  if (byPriority !== 0) return byPriority
+  return compareStart(a, b)
+}
+
+function meetingPriority(event: CalendarEvent, userEmail: string | null): number {
+  switch (classifyMeeting(event, userEmail)) {
+    case 'external': return 0
+    case 'internal': return 1
+    case 'self': return 2
+  }
+}
+
+function classifyMeeting(event: CalendarEvent, userEmail: string | null): MeetingType {
+  const lowerSelf = normalizeEmail(userEmail)
+  const userDomain = emailDomain(lowerSelf)
+
+  const otherDomains = new Set<string>()
+  let otherCount = 0
+  const consider = (email: string | undefined | null): void => {
+    const lower = normalizeEmail(email)
+    if (!lower || lower === lowerSelf || isIgnoredCalendarIdentity(lower)) return
+    otherCount += 1
+    const dom = emailDomain(lower)
+    if (dom) otherDomains.add(dom)
+  }
+
+  consider(event.organizer?.email)
+  for (const attendee of event.attendees ?? []) consider(attendee.email)
+
+  if (otherCount === 0) return 'self'
+  if (!userDomain) return 'external'
+  for (const dom of otherDomains) {
+    if (dom !== userDomain) return 'external'
+  }
+  return 'internal'
+}
+
+function normalizeEmail(email: string | undefined | null): string {
+  return email?.trim().toLowerCase() ?? ''
+}
+
+function emailDomain(email: string | undefined | null): string {
+  if (!email) return ''
+  const at = email.indexOf('@')
+  return at < 0 ? '' : email.slice(at + 1).toLowerCase()
+}
+
+function isIgnoredCalendarIdentity(email: string): boolean {
+  if (IGNORED_CALENDAR_EMAILS.has(email)) return true
+  return IGNORED_CALENDAR_DOMAINS.has(emailDomain(email))
 }
 
 // ---------------------------------------------------------------------------

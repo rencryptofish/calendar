@@ -288,6 +288,52 @@ describe('EventDetails', () => {
     expect(screen.getByText('Conference Room A')).toBeInTheDocument()
   })
 
+  it('links address-like locations to Google Maps', () => {
+    const event: CalendarEvent = {
+      uid: 'addr',
+      summary: 'M',
+      start: '2026-04-22T14:00:00.000Z',
+      end: '2026-04-22T15:00:00.000Z',
+      allDay: false,
+      location: '1600 Amphitheatre Pkwy, Mountain View, CA 94043'
+    }
+    render(
+      <EventDetails
+        event={event}
+        onClose={() => {}}
+        events={[event]}
+        anchor={DateTime.fromISO('2026-04-22T12:00:00')}
+      />
+    )
+    const link = screen.getByRole('link', { name: event.location })
+    expect(link).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=1600%20Amphitheatre%20Pkwy%2C%20Mountain%20View%2C%20CA%2094043'
+    )
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('leaves room-name locations as plain text', () => {
+    const event: CalendarEvent = {
+      uid: 'room',
+      summary: 'M',
+      start: '2026-04-22T14:00:00.000Z',
+      end: '2026-04-22T15:00:00.000Z',
+      allDay: false,
+      location: 'Conference Room A'
+    }
+    render(
+      <EventDetails
+        event={event}
+        onClose={() => {}}
+        events={[event]}
+        anchor={DateTime.fromISO('2026-04-22T12:00:00')}
+      />
+    )
+    expect(screen.getByText('Conference Room A')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Conference Room A' })).toBeNull()
+  })
+
   it('renders a description when present', () => {
     const event: CalendarEvent = {
       uid: 'e1',
