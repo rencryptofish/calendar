@@ -42,7 +42,10 @@ function ensureCalendarRow(cfg: CalendarConfig): string {
 
 const REFRESH_MS = 30 * 60 * 1000
 const FETCH_TIMEOUT_MS = 30_000
-const MAX_ICS_BYTES = 10 * 1024 * 1024
+// Google private iCal feeds include full calendar history; 10 MiB is too low
+// for active calendars, but keeping a cap still protects the renderer from
+// accidentally parsing unbounded data.
+const MAX_ICS_BYTES = 100 * 1024 * 1024
 /** Expand this many years of recurrences around "now" on each fetch. */
 const EXPAND_YEARS_BACK = 2
 const EXPAND_YEARS_FORWARD = 3
@@ -292,7 +295,7 @@ async function readLimitedText(res: Response, signal: AbortSignal): Promise<stri
   if (contentLength) {
     const bytes = Number(contentLength)
     if (Number.isFinite(bytes) && bytes > MAX_ICS_BYTES) {
-      throw new Error(`ICS feed is too large (${bytes} bytes, max ${MAX_ICS_BYTES})`)
+      throw new Error(`ICS feed is too large (${formatBytes(bytes)}, max ${formatBytes(MAX_ICS_BYTES)})`)
     }
   }
 
@@ -300,7 +303,7 @@ async function readLimitedText(res: Response, signal: AbortSignal): Promise<stri
     const text = await raceWithAbort(res.text(), signal, 'ICS body read')
     const bytes = Buffer.byteLength(text, 'utf8')
     if (bytes > MAX_ICS_BYTES) {
-      throw new Error(`ICS feed is too large (${bytes} bytes, max ${MAX_ICS_BYTES})`)
+      throw new Error(`ICS feed is too large (${formatBytes(bytes)}, max ${formatBytes(MAX_ICS_BYTES)})`)
     }
     return text
   }
@@ -317,7 +320,7 @@ async function readLimitedText(res: Response, signal: AbortSignal): Promise<stri
       bytes += value.byteLength
       if (bytes > MAX_ICS_BYTES) {
         await reader.cancel().catch(() => {})
-        throw new Error(`ICS feed is too large (max ${MAX_ICS_BYTES} bytes)`)
+        throw new Error(`ICS feed is too large (${formatBytes(bytes)}, max ${formatBytes(MAX_ICS_BYTES)})`)
       }
       text += decoder.decode(value, { stream: true })
     }
@@ -332,6 +335,14 @@ async function readLimitedText(res: Response, signal: AbortSignal): Promise<stri
       /* stream may still be settling after an abort */
     }
   }
+}
+
+function formatBytes(bytes: number): string {
+  const mib = bytes / (1024 * 1024)
+  if (mib >= 1) return `${mib.toFixed(mib >= 10 ? 0 : 1)} MiB`
+  const kib = bytes / 1024
+  if (kib >= 1) return `${kib.toFixed(kib >= 10 ? 0 : 1)} KiB`
+  return `${bytes} bytes`
 }
 
 function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal, label: string): Promise<T> {

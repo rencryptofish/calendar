@@ -337,11 +337,24 @@ describe('ics', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response('', {
         status: 200,
-        headers: { 'content-length': String(11 * 1024 * 1024) }
+        headers: { 'content-length': String(101 * 1024 * 1024) }
       })
     )
 
     await expect(ics.forceRefresh()).rejects.toThrow(/too large/)
+  })
+
+  it('accepts feeds below the 100 MiB cap', async () => {
+    const { ics, storage } = await freshModules()
+    await storage.saveConfig({ icsUrl: ICS_URL })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(SIMPLE_TIMED, {
+        status: 200,
+        headers: { 'content-length': String(99 * 1024 * 1024) }
+      })
+    )
+
+    await expect(ics.forceRefresh()).resolves.toBeUndefined()
   })
 
   it('reports oversized refresh while keeping stale cached data', async () => {
@@ -353,7 +366,7 @@ describe('ics', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response('', {
         status: 200,
-        headers: { 'content-length': String(11 * 1024 * 1024) }
+        headers: { 'content-length': String(101 * 1024 * 1024) }
       })
     )
 
