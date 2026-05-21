@@ -29,11 +29,28 @@ Windows and Linux are not yet supported — see the [roadmap](#roadmap). Intel M
 
 ## Install
 
+For development:
+
 ```bash
 git clone https://github.com/rencryptofish/calendar.git
 cd calendar
 npm install
 npm run dev
+```
+
+To build and install Calendar as a macOS app:
+
+```bash
+git clone https://github.com/rencryptofish/calendar.git
+cd calendar
+make install
+make install-app
+```
+
+`make install-app` builds the packaged Apple Silicon app and installs it as `/Applications/Calendar.app`, replacing any existing app at that path. After it finishes, launch Calendar from Applications or run:
+
+```bash
+open /Applications/Calendar.app
 ```
 
 `postinstall` runs `electron-rebuild` to compile `better-sqlite3` against Electron's embedded Node. The first install can take a minute. If you hit a `NODE_MODULE_VERSION` error after installing, run:
